@@ -45,16 +45,16 @@ use crate::error::{GremlinError, Span};
 /// This never fails. Problems are in [`HirQuery::diagnostics`]; see the
 /// module documentation for the list.
 #[must_use]
-pub fn lower(query: &crate::ast::Query) -> HirQuery {
+pub fn lower(query: &crate::ast::Query) -> HirQuery<'_> {
     lower::lower(query)
 }
 
 /// A lowered query list.
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct HirQuery {
+pub struct HirQuery<'a> {
     /// The lowered queries, in source order.
-    pub statements: Vec<HirStatement>,
+    pub statements: Vec<HirStatement<'a>>,
     /// The interned step labels and side-effect keys of all queries.
     pub labels: Interner,
     /// The errors and warnings of the analysis, in source order.
@@ -64,10 +64,10 @@ pub struct HirQuery {
 /// One lowered query.
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct HirStatement {
+pub struct HirStatement<'a> {
     /// The traversal of the query, if it has one. Source configurations,
     /// transaction commands and the empty query have none.
-    pub traversal: Option<HirTraversal>,
+    pub traversal: Option<HirTraversal<'a>>,
     /// The terminal method, such as `toList`, if any.
     pub terminal: Option<&'static str>,
     /// The span of the query.
@@ -77,9 +77,9 @@ pub struct HirStatement {
 /// A lowered traversal: a root traversal or a nested one.
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct HirTraversal {
+pub struct HirTraversal<'a> {
     /// The steps, with their modulators folded in.
-    pub steps: Vec<HirStep>,
+    pub steps: Vec<HirStep<'a>>,
     /// The type of the traversers that enter the traversal.
     pub input: TraverserType,
     /// The type of the traversers that leave the traversal.
@@ -91,11 +91,11 @@ pub struct HirTraversal {
 /// A lowered step.
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct HirStep {
+pub struct HirStep<'a> {
     /// The step name.
     pub name: &'static str,
-    /// The arguments of the step, as in the AST.
-    pub args: Vec<Value>,
+    /// The arguments of the step, borrowed from the AST.
+    pub args: &'a [Value],
     /// The type of the traversers that enter the step.
     pub input: TraverserType,
     /// The type of the traversers that leave the step.
@@ -103,9 +103,9 @@ pub struct HirStep {
     /// The labels that `as(…)` modulators give the step.
     pub labels: Vec<LabelId>,
     /// The modulators of the step, other than `as`, in source order.
-    pub modulators: Vec<HirModulator>,
+    pub modulators: Vec<HirModulator<'a>>,
     /// The nested traversals in the arguments of the step.
-    pub children: Vec<HirTraversal>,
+    pub children: Vec<HirTraversal<'a>>,
     /// The span of the step name.
     pub name_span: Span,
     /// The span of the step call.
@@ -115,18 +115,18 @@ pub struct HirStep {
 /// A modulator folded into its step, such as `by('age')`.
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct HirModulator {
+pub struct HirModulator<'a> {
     /// The modulator name, such as `by`.
     pub name: &'static str,
-    /// The arguments, as in the AST.
-    pub args: Vec<Value>,
+    /// The arguments, borrowed from the AST.
+    pub args: &'a [Value],
     /// The nested traversals in the arguments.
-    pub children: Vec<HirTraversal>,
+    pub children: Vec<HirTraversal<'a>>,
     /// The span of the modulator call.
     pub span: Span,
 }
 
-impl HirTraversal {
+impl HirTraversal<'_> {
     /// Returns the output type after each step, in order.
     #[must_use]
     pub fn step_types(&self) -> Vec<TraverserType> {

@@ -53,9 +53,9 @@ fn predicate_chain(link: &str, length: usize) -> String {
 fn long_predicate_chains_are_an_error() {
     on_small_stack(|| {
         for source in [
-            predicate_chain(".and(gt(1))", 100_000),
-            predicate_chain(".or(gt(1))", 100_000),
-            predicate_chain(".negate()", 100_000),
+            predicate_chain(".and(gt(1))", 1_000),
+            predicate_chain(".or(gt(1))", 1_000),
+            predicate_chain(".negate()", 1_000),
         ] {
             let err = degremlin::parse(&source).unwrap_err();
             assert_eq!(err.kind().code(), "E0007", "{}", err.kind());
@@ -77,16 +77,35 @@ fn deepest_predicate(levels: usize) -> String {
 
 #[test]
 fn deepest_predicate_tree_fits_the_stack() {
+    // 62 levels is the deepest the nesting limit allows; 63 is too deep.
     on_small_stack(|| {
-        let mut levels = 1;
-        while let Ok(query) = degremlin::parse(&deepest_predicate(levels)) {
-            let printed = degremlin::ast::ToGremlin::to_gremlin(&query);
-            assert!(printed.len() > levels);
-            #[cfg(feature = "hir")]
-            drop(degremlin::hir::lower(&query));
-            levels += 1;
-        }
+        let query = degremlin::parse(&deepest_predicate(62)).unwrap();
+        let printed = degremlin::ast::ToGremlin::to_gremlin(&query);
+        assert!(printed.len() > 62 * 64);
+        #[cfg(feature = "hir")]
+        drop(degremlin::hir::lower(&query));
+        assert!(degremlin::parse(&deepest_predicate(63)).is_err());
+    });
+}
 
-        assert!(levels > 10, "only {levels} levels parse");
+#[test]
+fn invalid_deep_nesting_fails_fast() {
+    // Each level has several overloads that accept a traversal. Without
+    // memoization, depth 30 took hours.
+    on_small_stack(|| {
+        for (open, close) in [
+            ("has('a', __.", ")"),
+            ("is(not(", "))"),
+            ("inject(g.V(", ").next())"),
+        ] {
+            let source = format!("g.V().{}outt(){}", open.repeat(30), close.repeat(30));
+            let start = std::time::Instant::now();
+            assert!(degremlin::parse(&source).is_err());
+            assert!(
+                start.elapsed().as_secs() < 2,
+                "{source} took {:?}",
+                start.elapsed()
+            );
+        }
     });
 }

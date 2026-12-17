@@ -1,7 +1,7 @@
 //! Conversion of queries and traversals.
 
 use super::call::{self, Seg, segments};
-use super::{Conv, Miss, invalid, suggest};
+use super::{Conv, Miss, invalid, memo, suggest};
 use crate::ast::query::{
     RootTraversal, Statement, StatementKind, Step, Traversal, TraversalSource, TxAction,
 };
@@ -217,6 +217,11 @@ fn chained_step(seg: &Seg) -> Result<Step, GremlinError> {
 /// A chain whose first call is no step does not match. Once the first step
 /// is known, every problem of the traversal is an error.
 pub(super) fn nested_traversal(segs: &[Seg], span: Span) -> Conv<Traversal> {
+    memo::nested(span, || convert_nested(segs, span))
+}
+
+/// Converts a nested traversal without memoization.
+fn convert_nested(segs: &[Seg], span: Span) -> Conv<Traversal> {
     let (anonymous_root, steps_segs) = match segs {
         [root, rest @ ..] if root.is_name("__") => (true, rest),
         _ => (false, segs),
@@ -242,6 +247,11 @@ pub(super) fn nested_traversal(segs: &[Seg], span: Span) -> Conv<Traversal> {
 /// Converts the segments of a complete traversal used as a value, such as
 /// `g.V().count().next()`. It must end with a terminal method.
 pub(super) fn terminated_traversal(segs: &[Seg], span: Span) -> Conv<RootTraversal> {
+    memo::terminated(span, || convert_terminated(segs, span))
+}
+
+/// Converts a traversal from `g` used as a value without memoization.
+fn convert_terminated(segs: &[Seg], span: Span) -> Conv<RootTraversal> {
     let (kind, used) = root(segs, span)?;
     let StatementKind::Traversal(traversal) = kind else {
         return Err(Miss::NoMatch);

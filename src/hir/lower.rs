@@ -13,7 +13,7 @@ use crate::ast::value::{MapKey, Value, ValueKind};
 use crate::error::{ErrorKind, GremlinError, Note, Severity};
 
 /// Lowers `query`.
-pub(super) fn lower(query: &Query) -> HirQuery {
+pub(super) fn lower(query: &Query) -> HirQuery<'_> {
     let mut lowerer = Lowerer::default();
     let statements = query
         .statements
@@ -45,16 +45,16 @@ struct Lowerer {
 
 /// A main step with the modulators that belong to it.
 struct Unit<'a> {
-    /// The step that processes traversers. `None` for modulators without a
-    /// step before them, which then stand alone.
-    main: Option<&'a Step>,
+    /// The step that processes traversers. A modulator without a step
+    /// before it stands alone as its own main step.
+    main: &'a Step,
     /// The modulators of the step, in source order.
     modulators: Vec<&'a Step>,
 }
 
 impl Lowerer {
     /// Lowers one query.
-    fn statement(&mut self, statement: &Statement) -> HirStatement {
+    fn statement<'a>(&mut self, statement: &'a Statement) -> HirStatement<'a> {
         self.defined = labels::defined_keys(statement);
         self.label_types.clear();
         let (traversal, terminal) = match &statement.kind {
@@ -73,7 +73,7 @@ impl Lowerer {
 
     /// Lowers a traversal from `g`. Its spawn step receives no traversers,
     /// which the analysis treats as unknown.
-    fn root(&mut self, traversal: &RootTraversal) -> HirTraversal {
+    fn root<'a>(&mut self, traversal: &'a RootTraversal) -> HirTraversal<'a> {
         let steps: Vec<&Step> = std::iter::once(&traversal.start)
             .chain(&traversal.steps)
             .collect();
@@ -88,7 +88,7 @@ impl Lowerer {
     }
 
     /// Lowers a nested traversal whose traversers have type `input`.
-    fn nested(&mut self, traversal: &Traversal, input: TraverserType) -> HirTraversal {
+    fn nested<'a>(&mut self, traversal: &'a Traversal, input: TraverserType) -> HirTraversal<'a> {
         let steps: Vec<&Step> = traversal.steps.iter().collect();
         let (steps, output) = self.chain(&steps, input);
 
@@ -102,16 +102,17 @@ impl Lowerer {
 
     /// Lowers a list of steps whose first step receives `input`. Returns the
     /// lowered steps and the output type of the last one.
-    fn chain(&mut self, steps: &[&Step], input: TraverserType) -> (Vec<HirStep>, TraverserType) {
+    fn chain<'a>(
+        &mut self,
+        steps: &[&'a Step],
+        input: TraverserType,
+    ) -> (Vec<HirStep<'a>>, TraverserType) {
         let mut current = input;
         let mut out = Vec::new();
         for unit in group(steps) {
+            let infix = is_infix_connective(unit.main);
             let step = self.unit(&unit, current);
-            current = if is_infix_connective(&step) {
-                input
-            } else {
-                step.output
-            };
+            current = if infix { input } else { step.output };
             out.push(step);
         }
 
@@ -119,16 +120,9 @@ impl Lowerer {
     }
 
     /// Lowers one step with its modulators.
-    fn unit(&mut self, unit: &Unit<'_>, input: TraverserType) -> HirStep {
-        let Some(main) = unit.main.or_else(|| unit.modulators.first().copied()) else {
-            return empty_step(input);
-        };
-        let modulators: Vec<&Step> = unit
-            .modulators
-            .iter()
-            .copied()
-            .filter(|m| !std::ptr::eq(*m, main))
-            .collect();
+    fn unit<'a>(&mut self, unit: &Unit<'a>, input: TraverserType) -> HirStep<'a> {
+        let main = unit.main;
+        let modulators = &unit.modulators;
 
         self.check_requirement(main, input);
         let children = self.children(&main.args, input);
@@ -138,14 +132,14 @@ impl Lowerer {
             .map(|m| self.modulator(main, m, input))
             .collect();
         let output = self.output(main, input, &children, &lowered_modulators);
-        let step_labels = self.apply_labels(&modulators, output);
+        let step_labels = self.apply_labels(modulators, output);
         for step in std::iter::once(main).chain(modulators.iter().copied()) {
             self.check_keys(step, input);
         }
 
         HirStep {
             name: main.name,
-            args: main.args.clone(),
+            args: &main.args,
             input,
             output,
             labels: step_labels,
@@ -157,7 +151,12 @@ impl Lowerer {
     }
 
     /// Lowers a modulator of `main`, whose traversers have type `input`.
-    fn modulator(&mut self, main: &Step, modulator: &Step, input: TraverserType) -> HirModulator {
+    fn modulator<'a>(
+        &mut self,
+        main: &Step,
+        modulator: &'a Step,
+        input: TraverserType,
+    ) -> HirModulator<'a> {
         let child_input = if modulator.name == "by" && !by_sees_input(main) {
             TraverserType::Unknown
         } else {
@@ -166,7 +165,7 @@ impl Lowerer {
 
         HirModulator {
             name: modulator.name,
-            args: modulator.args.clone(),
+            args: &modulator.args,
             children: self.children(&modulator.args, child_input),
             span: modulator.span,
         }
@@ -174,7 +173,7 @@ impl Lowerer {
 
     /// Lowers the traversals nested anywhere in `args`. Anonymous traversals
     /// receive `input`; complete traversals from `g` start afresh.
-    fn children(&mut self, args: &[Value], input: TraverserType) -> Vec<HirTraversal> {
+    fn children<'a>(&mut self, args: &'a [Value], input: TraverserType) -> Vec<HirTraversal<'a>> {
         let mut out = Vec::new();
         for arg in args {
             self.collect_children(arg, input, &mut out);
@@ -184,11 +183,11 @@ impl Lowerer {
     }
 
     /// Adds the lowered traversals inside `value` to `out`.
-    fn collect_children(
+    fn collect_children<'a>(
         &mut self,
-        value: &Value,
+        value: &'a Value,
         input: TraverserType,
-        out: &mut Vec<HirTraversal>,
+        out: &mut Vec<HirTraversal<'a>>,
     ) {
         match &value.kind {
             ValueKind::Traversal(t) => out.push(self.nested(t, input)),
@@ -221,11 +220,11 @@ impl Lowerer {
     }
 
     /// Adds the lowered traversals inside a predicate to `out`.
-    fn predicate_children(
+    fn predicate_children<'a>(
         &mut self,
-        predicate: &crate::ast::Predicate,
+        predicate: &'a crate::ast::Predicate,
         input: TraverserType,
-        out: &mut Vec<HirTraversal>,
+        out: &mut Vec<HirTraversal<'a>>,
     ) {
         match &predicate.kind {
             PredicateKind::Call { args, .. } => {
@@ -246,8 +245,8 @@ impl Lowerer {
         &self,
         main: &Step,
         input: TraverserType,
-        children: &[HirTraversal],
-        modulators: &[HirModulator],
+        children: &[HirTraversal<'_>],
+        modulators: &[HirModulator<'_>],
     ) -> TraverserType {
         match rules::output(main, input) {
             Output::Fixed(t) => t,
@@ -375,16 +374,13 @@ fn group<'a>(steps: &[&'a Step]) -> Vec<Unit<'a>> {
     for (i, &step) in steps.iter().enumerate() {
         if !rules::is_modulator(step) {
             units.push(Unit {
-                main: Some(step),
+                main: step,
                 modulators: std::mem::take(&mut deferred),
             });
             continue;
         }
 
-        let after_repeat = units
-            .last()
-            .and_then(|u| u.main)
-            .is_some_and(|m| m.name == "repeat");
+        let after_repeat = units.last().is_some_and(|u| u.main.name == "repeat");
         if rules::is_loop_modulator(step.name)
             && !after_repeat
             && next_main_is_repeat(&steps[i + 1..])
@@ -396,25 +392,20 @@ fn group<'a>(steps: &[&'a Step]) -> Vec<Unit<'a>> {
         match units.last_mut() {
             Some(unit) => unit.modulators.push(step),
             None => units.push(Unit {
-                main: None,
-                modulators: vec![step],
+                main: step,
+                modulators: Vec::new(),
             }),
         }
     }
 
-    if !deferred.is_empty() {
-        units.push(Unit {
-            main: None,
-            modulators: deferred,
-        });
-    }
-
+    // `deferred` is empty here: `next_main_is_repeat` found a `repeat` after
+    // each deferred modulator, and that `repeat` took them.
     units
 }
 
 /// Returns true for the infix `and()` and `or()` of `where(a.and().b)`. The
 /// steps after it start again from the input of the traversal.
-fn is_infix_connective(step: &HirStep) -> bool {
+fn is_infix_connective(step: &Step) -> bool {
     matches!(step.name, "and" | "or") && step.args.is_empty()
 }
 
@@ -454,8 +445,8 @@ fn has_local_scope(step: &Step) -> bool {
 fn branch_output(
     main: &Step,
     input: TraverserType,
-    children: &[HirTraversal],
-    modulators: &[HirModulator],
+    children: &[HirTraversal<'_>],
+    modulators: &[HirModulator<'_>],
 ) -> TraverserType {
     let option_outputs = modulators
         .iter()
@@ -479,7 +470,7 @@ fn branch_output(
 fn choose_branches(
     choose: &Step,
     input: TraverserType,
-    children: &[HirTraversal],
+    children: &[HirTraversal<'_>],
 ) -> Vec<TraverserType> {
     let condition_is_traversal = choose
         .args
@@ -494,20 +485,5 @@ fn choose_branches(
         0 => Vec::new(),
         1 => vec![branches[0], input],
         _ => branches,
-    }
-}
-
-/// Returns a placeholder step for an empty unit, which `group` never makes.
-fn empty_step(input: TraverserType) -> HirStep {
-    HirStep {
-        name: "identity",
-        args: Vec::new(),
-        input,
-        output: input,
-        labels: Vec::new(),
-        modulators: Vec::new(),
-        children: Vec::new(),
-        name_span: crate::error::Span::default(),
-        span: crate::error::Span::default(),
     }
 }

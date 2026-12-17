@@ -18,6 +18,7 @@
 
 mod call;
 mod literal;
+mod memo;
 mod suggest;
 mod traversal;
 mod value;
@@ -31,7 +32,7 @@ use crate::parser::Parse;
 use crate::syntax::ast::AstNode;
 
 /// Why a CST value does not convert to a parameter kind.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(super) enum Miss {
     /// The value has another shape. Another overload may accept it.
     NoMatch,
@@ -54,6 +55,7 @@ pub(super) type Conv<T> = std::result::Result<T, Miss>;
 /// Returns the query, or every error of every statement. The caller reports
 /// the syntax errors of the CST first; this function assumes there are none.
 pub(crate) fn build(parse: &Parse) -> std::result::Result<Query, Vec<GremlinError>> {
+    let _session = memo::Session::start();
     let root = parse.source_file();
     let mut statements = Vec::new();
     let mut errors = Vec::new();

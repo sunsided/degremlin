@@ -432,13 +432,6 @@ impl GremlinError {
         }
     }
 
-    /// Returns the error with `note` added.
-    #[must_use]
-    pub fn with_note(mut self, note: Note) -> Self {
-        self.notes.push(note);
-        self
-    }
-
     /// Returns the error with the given severity.
     #[must_use]
     pub fn with_severity(mut self, severity: Severity) -> Self {
@@ -538,12 +531,6 @@ impl Diagnostics {
     /// Iterates over the diagnostics.
     pub fn iter(&self) -> std::slice::Iter<'_, GremlinError> {
         self.errors.iter()
-    }
-
-    /// Returns true if any diagnostic has [`Severity::Error`].
-    #[must_use]
-    pub fn has_errors(&self) -> bool {
-        self.errors.iter().any(|e| e.severity == Severity::Error)
     }
 }
 

@@ -110,10 +110,12 @@ pub(super) fn match_overloads(
         return Err(err);
     }
 
+    let signatures = steps::signatures(name, overloads);
+    let listed = signatures.join(", ");
     let mut err = GremlinError::new(
         ErrorKind::InvalidArguments {
             method: name.to_string(),
-            overloads: steps::signatures(name, overloads),
+            overloads: signatures,
         },
         seg.span,
     );
@@ -123,10 +125,8 @@ pub(super) fn match_overloads(
         )));
     }
 
-    err.notes.push(Note::info(format!(
-        "the overloads are: {}",
-        steps::signatures(name, overloads).join(", ")
-    )));
+    err.notes
+        .push(Note::info(format!("the overloads are: {listed}")));
 
     Err(err)
 }

@@ -3,14 +3,17 @@
 use degremlin::hir::{self, HirQuery, HirTraversal, TraverserType as T};
 use degremlin::{ErrorKind, Severity};
 
-/// Parses and lowers `source`.
-fn lower(source: &str) -> HirQuery {
-    let query = degremlin::parse(source).expect("the test query is valid");
-    hir::lower(&query)
+/// Parses and lowers `source`. The HIR borrows the AST, so the AST is
+/// leaked to live for the whole test.
+fn lower(source: &str) -> HirQuery<'static> {
+    let query = Box::leak(Box::new(
+        degremlin::parse(source).expect("the test query is valid"),
+    ));
+    hir::lower(query)
 }
 
 /// Returns the root traversal of the first query of `source`.
-fn root(source: &str) -> HirTraversal {
+fn root(source: &str) -> HirTraversal<'static> {
     lower(source)
         .statements
         .remove(0)

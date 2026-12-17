@@ -46,24 +46,6 @@ impl Interner {
             .and_then(|i| self.names.get(i))
             .map_or("", String::as_str)
     }
-
-    /// Returns the id of `name`, if it is interned.
-    #[must_use]
-    pub fn get(&self, name: &str) -> Option<LabelId> {
-        self.ids.get(name).copied()
-    }
-
-    /// Returns the number of interned names.
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.names.len()
-    }
-
-    /// Returns true if no name is interned.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.names.is_empty()
-    }
 }
 
 #[cfg(test)]
@@ -77,6 +59,7 @@ mod tests {
         assert_eq!(interner.intern("a"), a);
         assert_ne!(interner.intern("b"), a);
         assert_eq!(interner.resolve(a), "a");
-        assert_eq!(interner.len(), 2);
+        let b = interner.intern("b");
+        assert_eq!(interner.resolve(b), "b");
     }
 }

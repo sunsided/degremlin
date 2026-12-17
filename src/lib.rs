@@ -190,7 +190,7 @@ impl TryFrom<&str> for Query {
 /// ```
 #[cfg(feature = "hir")]
 #[cfg_attr(docsrs, doc(cfg(feature = "hir")))]
-pub fn analyze(query: &Query) -> Result<hir::HirQuery> {
+pub fn analyze(query: &Query) -> Result<hir::HirQuery<'_>> {
     let hir = hir::lower(query);
     match hir
         .diagnostics
