@@ -46,6 +46,10 @@ required-features = ["hir"]
 name = "serde"
 required-features = ["serde"]
 
+[[test]]
+name = "miette"
+required-features = ["miette"]
+
 [[example]]
 name = "analyze"
 required-features = ["hir"]
