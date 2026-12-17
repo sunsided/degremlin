@@ -1,0 +1,107 @@
+# degremlin
+
+A Rust parser and static analyzer for **gremlin-lang**, the language of the Apache TinkerPop™
+`Gremlin.g4` grammar (TinkerPop 4).
+
+This project is independent and is not affiliated with, endorsed by, or sponsored by the
+Apache Software Foundation. Apache TinkerPop, TinkerPop and Gremlin are trademarks of the
+Apache Software Foundation.
+
+`degremlin` reads the Gremlin queries that the ANTLR grammar defines, with one deliberate
+difference: it rejects a trailing comma after variadic arguments, such as `as('a',)`, which the
+ANTLR grammar accepts by accident. It reads no Gremlin-Groovy, so no lambdas, no closures and
+no Groovy syntax. It builds a lossless
+[rowan](https://github.com/rust-analyzer/rowan) syntax tree, a typed AST, and an HIR that
+infers the traverser type after each step and resolves step labels.
+
+## Quick start
+
+```toml
+[dependencies]
+degremlin = "0.1"
+```
+
+```rust
+let query = degremlin::parse("g.V().hasLabel('person').out('knows').values('name')").unwrap();
+let hir = degremlin::analyze(&query).unwrap();
+assert!(hir.diagnostics.is_empty());
+```
+
+A traverser type mismatch is an error with a fix:
+
+```text
+$ cargo run --example analyze -- "g.V().outE('KNOWS').out('LIKES')"
+error[E0201]: `out` expects Vertex traversers, found Edge
+ --> query:1:21
+  |
+1 | g.V().outE('KNOWS').out('LIKES')
+  |                     ^^^
+  = help: insert `.inV()` before `.out(…)`
+```
+
+A misspelled label is a warning, because Gremlin resolves keys at run time:
+
+```text
+warning[E0202]: no step defines the label or side-effect key `preson`
+ --> query:1:33
+  |
+1 | g.V().as('person').out().select('preson')
+  |                                 ^^^^^^^^
+  = help: did you mean `person`?
+```
+
+## Layers
+
+```mermaid
+flowchart LR
+    src[query text] --> lex[lexer] --> cst[lossless CST]
+    cst --> ast[typed AST]
+    ast --> print[ToGremlin printer]
+    ast --> hir[HIR: types, labels, diagnostics]
+```
+
+- **Lexer and CST** (`parse_cst`): every byte of the input is in the tree, errors included.
+  The parser recovers at `;` and at the start of the next query.
+- **Typed AST** (`parse`, `parse_all`): steps, predicates, enums, strategies and literals. A
+  step table generated from `Gremlin.g4` selects the overload of each call, so wrong arguments
+  give a list of the valid overloads. Unknown steps get spelling suggestions.
+- **Printer** (`ast::ToGremlin`): prints any AST back as canonical Gremlin.
+- **Visitors** (`ast::Visit`, `ast::VisitMut`).
+- **HIR** (`analyze`, `hir::lower`; feature `hir`, on by default): modulators such as `by` and
+  `as` folded into their step, the traverser type before and after each step, nested traversals
+  typed from their parent step, and label resolution.
+
+## Conformance
+
+The tests use the Gremlin queries of the TinkerPop 4.0.0-beta.4 `gremlin-test` feature files
+and the grammar test files of `gremlin-language` (vendored in `tests/upstream/`, Apache-2.0).
+Every query parses, its CST is lossless, printing and parsing again gives the same AST, and the
+analysis reports no error. The invalid queries and values of the grammar tests are rejected.
+
+```sh
+task test:conformance
+```
+
+## Features
+
+| Feature | Default | Description |
+|---|---|---|
+| `hir` | yes | The HIR and `analyze`. |
+| `serde` | no | `Serialize` for the AST, the HIR and the errors. |
+| `miette` | no | `miette::Diagnostic` for `GremlinError`. |
+
+## Safety
+
+The crate has `#![forbid(unsafe_code)]`. Nesting is limited to 64 levels, so untrusted input
+cannot overflow the stack. Parsing and analysis fit a 2 MiB thread stack. The parser reports at
+most 64 errors.
+
+## License
+
+Licensed under any of
+
+- European Union Public Licence 1.2 ([LICENSE-EUPL](LICENSE-EUPL)),
+- MIT license ([LICENSE-MIT](LICENSE-MIT)),
+- Apache License 2.0 ([LICENSE-APACHE](LICENSE-APACHE)),
+
+at your option.

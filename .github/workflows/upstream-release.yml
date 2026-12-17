@@ -1,0 +1,74 @@
+name: Upstream TinkerPop release
+
+on:
+  schedule:
+    # First day of each month at 07:23 UTC.
+    - cron: "23 7 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Compare the latest 4.x tag with the pinned snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check upstream tags
+        shell: python
+        run: |
+          import os
+          import re
+          import subprocess
+          import tomllib
+          from pathlib import Path
+
+          with Path("tests/upstream/UPSTREAM.toml").open("rb") as source:
+              pinned = tomllib.load(source)
+
+          refs = subprocess.run(
+              ["git", "ls-remote", "--tags", "https://github.com/apache/tinkerpop", "refs/tags/4.*"],
+              check=True, stdout=subprocess.PIPE, text=True, timeout=60,
+          ).stdout
+          # Annotated tags list the tag object and, with ^{}, the commit it points to.
+          commits = {}
+          for line in refs.splitlines():
+              sha, ref = line.split("\t")
+              tag = ref.removeprefix("refs/tags/")
+              if tag.endswith("^{}"):
+                  commits[tag[:-3]] = sha
+              else:
+                  commits.setdefault(tag, sha)
+
+          def version_key(tag):
+              parts = re.split(r"[.-]", tag)
+              return [(0, int(p)) if p.isdigit() else (1, p) for p in parts]
+
+          # A release sorts after its pre-releases: 4.0.0 > 4.0.0-beta.4.
+          def release_key(tag):
+              base, _, pre = tag.partition("-")
+              return (version_key(base), pre == "", version_key(pre))
+
+          latest_tag = max(commits, key=release_key)
+          latest_commit = commits[latest_tag]
+          differs = (pinned["tag"], pinned["commit"]) != (latest_tag, latest_commit)
+
+          summary = [
+              "## Upstream TinkerPop release", "",
+              "| Snapshot | Tag | Commit |", "| --- | --- | --- |",
+              f"| Pinned | `{pinned['tag']}` | `{pinned['commit']}` |",
+              f"| Latest | `{latest_tag}` | `{latest_commit}` |", "",
+          ]
+          if differs:
+              summary.append("A newer 4.x tag exists. See `tests/upstream/README.md` to adopt it.")
+          report = "\n".join(summary) + "\n"
+          print(report)
+          with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as output:
+              output.write(report)
+          if differs:
+              print("::error title=Upstream TinkerPop review required::A newer 4.x tag exists.")
+              raise SystemExit(1)

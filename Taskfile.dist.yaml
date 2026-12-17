@@ -1,0 +1,157 @@
+version: "3"
+
+vars:
+  CARGO: cargo
+  FUZZ_CARGO: cargo +nightly
+
+tasks:
+  default:
+    desc: List available tasks
+    cmds:
+      - task --list-all
+
+  fmt:
+    desc: Apply Rust formatting
+    aliases:
+      - fmt:fix
+    cmds:
+      - "{{.CARGO}} fmt"
+
+  fmt:check:
+    desc: Check Rust formatting
+    cmds:
+      - "{{.CARGO}} fmt -- --check"
+
+  check:
+    desc: Check the crate with default features
+    cmds:
+      - "{{.CARGO}} check"
+
+  check:all-features:
+    desc: Check the crate with all features
+    cmds:
+      - "{{.CARGO}} check --all-features --all-targets"
+
+  check:no-features:
+    desc: Check the crate without default features
+    cmds:
+      - "{{.CARGO}} check --no-default-features"
+
+  lint:table:
+    desc: Check that the step table matches the vendored Gremlin.g4
+    cmds:
+      - python3 scripts/gen_table.py tests/upstream/Gremlin.g4 | rustfmt --edition 2024 --emit stdout | diff - src/ast/steps/table.rs
+
+  lint:
+    desc: Check clippy lints for all targets and features
+    aliases:
+      - lint:check
+    cmds:
+      - "{{.CARGO}} clippy --all-features --all-targets -- -D warnings"
+
+  lint:fix:
+    desc: Apply clippy fixes for all targets and features
+    aliases:
+      - clippy
+    cmds:
+      - "{{.CARGO}} clippy --fix --allow-dirty --all-features --all-targets"
+      - task: fmt
+
+  build:
+    desc: Build the crate with default features
+    cmds:
+      - "{{.CARGO}} build"
+
+  test:all-features:
+    desc: Test the crate with all features
+    aliases:
+      - test
+      - test:all
+    cmds:
+      - "{{.CARGO}} test --all-features"
+
+  test:default-features:
+    desc: Test the crate with default features
+    aliases:
+      - test:default
+    cmds:
+      - "{{.CARGO}} test"
+
+  test:no-features:
+    desc: Test the crate without default features
+    aliases:
+      - test:no-default-features
+    cmds:
+      - "{{.CARGO}} test --no-default-features"
+
+  test:conformance:
+    desc: Run the TinkerPop conformance suite and print the summary
+    cmds:
+      - "{{.CARGO}} test --test conformance -- --nocapture {{.CLI_ARGS}}"
+
+  test:conformance:bless:
+    desc: Regenerate tests/upstream/known_failures.txt
+    env:
+      CONFORMANCE_BLESS: "1"
+    cmds:
+      - "{{.CARGO}} test --test conformance"
+
+  doc:
+    desc: Build the documentation, private items included
+    env:
+      RUSTDOCFLAGS: -D warnings
+    cmds:
+      - "{{.CARGO}} doc --no-deps --all-features --document-private-items"
+
+  fuzz:
+    desc: List the fuzz targets
+    cmds:
+      - "{{.FUZZ_CARGO}} fuzz list"
+
+  fuzz:build:
+    desc: Build the fuzz targets
+    cmds:
+      - "{{.FUZZ_CARGO}} fuzz build"
+
+  fuzz:cst:
+    desc: Run the CST fuzz target
+    cmds:
+      - "{{.FUZZ_CARGO}} fuzz run fuzz_parse_cst"
+
+  fuzz:ast:
+    desc: Run the AST fuzz target
+    cmds:
+      - "{{.FUZZ_CARGO}} fuzz run fuzz_parse_ast"
+
+  fuzz:hir:
+    desc: Run the HIR fuzz target
+    cmds:
+      - "{{.FUZZ_CARGO}} fuzz run fuzz_parse_hir"
+
+  fuzz:roundtrip:
+    desc: Run the round-trip fuzz target (parse, print, parse gives the same AST)
+    cmds:
+      - "{{.FUZZ_CARGO}} fuzz run fuzz_parse_roundtrip"
+
+  fuzz:smoke:
+    desc: Run all fuzz targets briefly
+    cmds:
+      - "{{.FUZZ_CARGO}} fuzz run fuzz_parse_cst -- -runs=256"
+      - "{{.FUZZ_CARGO}} fuzz run fuzz_parse_ast -- -runs=256"
+      - "{{.FUZZ_CARGO}} fuzz run fuzz_parse_hir -- -runs=256"
+      - "{{.FUZZ_CARGO}} fuzz run fuzz_parse_roundtrip -- -runs=256"
+
+  verify:
+    desc: Run formatting checks, static checks, clippy, and the test matrix
+    deps:
+      - fmt:check
+      - check:all-features
+      - check:no-features
+      - lint:check
+      - test:all-features
+      - test:no-features
+
+  clean:
+    desc: Remove Cargo build artifacts
+    cmds:
+      - "{{.CARGO}} clean"

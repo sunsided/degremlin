@@ -1,0 +1,8 @@
+[files]
+# Vendored upstream data is not ours to fix.
+extend-exclude = ["tests/upstream/"]
+
+
+[default.extend-words]
+# A deliberate misspelling in the label-suggestion examples.
+preson = "preson"

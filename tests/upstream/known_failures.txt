@@ -1,0 +1,3 @@
+# Known conformance failures; see tests/conformance.rs.
+# Format: <check> <id>  # <origin>: <problem> | <query>
+# Regenerate with: CONFORMANCE_BLESS=1 cargo test --test conformance

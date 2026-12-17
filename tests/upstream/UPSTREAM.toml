@@ -1,0 +1,12 @@
+# The Apache TinkerPop release the vendored grammar and feature files come from.
+# Checked monthly by .github/workflows/upstream-release.yml.
+tag = "4.0.0-beta.4"
+commit = "a705cb4d481e7cd9aa17e466075f0c85b6123a0c"
+
+[files]
+# gremlin-language/src/main/antlr4/Gremlin.g4
+grammar_sha256 = "063742a854884caab463b79448407fd953f3c2e1587c1522558d81bc2f643293"
+# gremlin-test/src/main/resources/org/apache/tinkerpop/gremlin/test/features/
+features = "features/"
+# gremlin-language/src/test/resources/*.txt
+grammar_tests = "grammar/"
