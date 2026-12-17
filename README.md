@@ -50,6 +50,13 @@ warning[E0202]: no step defines the label or side-effect key `preson`
   = help: did you mean `person`?
 ```
 
+More examples:
+
+```text
+cargo run --example parse -- "g.V().out('knows')"    # print the lossless CST
+cargo run --example print -- "g.V( ).has( 'age' , gt(30) )"  # print canonical text
+```
+
 ## Layers
 
 ```mermaid
