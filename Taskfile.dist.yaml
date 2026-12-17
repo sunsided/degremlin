@@ -151,6 +151,37 @@ tasks:
       - test:all-features
       - test:no-features
 
+  wasm:build:
+    desc: Build the WebAssembly module into bindings/wasm/pkg
+    dir: bindings/wasm
+    cmds:
+      - node scripts/build.mjs {{.CLI_ARGS}}
+
+  wasm:test:
+    desc: Run the Rust unit tests and the Node.js tests of the WebAssembly module
+    deps:
+      - wasm:build
+    cmds:
+      - "{{.CARGO}} clippy -p degremlin-wasm --all-targets -- -D warnings"
+      - "{{.CARGO}} test -p degremlin-wasm"
+      # Task ignores `dir` on a single command, so name the path from the root.
+      - node --test bindings/wasm/tests/*.test.mjs
+
+  wasm:site:
+    desc: Assemble the browser playground for static hosting in bindings/wasm/site
+    deps:
+      - wasm:build
+    dir: bindings/wasm
+    cmds:
+      - node scripts/site.mjs
+
+  wasm:serve:
+    desc: Serve the browser playground at http://localhost:8000
+    deps:
+      - wasm:site
+    cmds:
+      - python3 -m http.server --directory bindings/wasm/site 8000
+
   clean:
     desc: Remove Cargo build artifacts
     cmds:

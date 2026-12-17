@@ -16,10 +16,14 @@ exclude = [
     "tests/upstream/",
     "tests/conformance.rs",
     "tests/grammar_coverage.rs",
+    "bindings/",
 ]
 
 [workspace]
-members = ["."]
+members = [".", "bindings/wasm"]
+# Plain `cargo` runs at the root target the parser crate only. The wasm
+# bindings build through wasm-pack, see bindings/wasm/README.md.
+default-members = ["."]
 exclude = ["fuzz"]
 
 [dependencies]

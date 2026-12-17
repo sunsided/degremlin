@@ -105,6 +105,36 @@ jobs:
       - name: Check spelling
         run: typos
 
+  wasm:
+    name: wasm playground (build, test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          target: wasm32-unknown-unknown
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        with:
+          tool: wasm-pack
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - name: Clippy (bindings)
+        run: cargo clippy -p degremlin-wasm --all-targets --locked -- -D warnings
+      - name: Rust unit tests (bindings)
+        run: cargo test -p degremlin-wasm --locked
+      - name: Build the module
+        working-directory: bindings/wasm
+        run: node scripts/build.mjs
+      - name: Test the module
+        working-directory: bindings/wasm
+        run: node --test tests/*.test.mjs
+      - name: Assemble the playground
+        working-directory: bindings/wasm
+        run: node scripts/site.mjs
+
   dependencies:
     name: Dependency Submission
     runs-on: ubuntu-latest

@@ -57,6 +57,17 @@ cargo run --example parse -- "g.V().out('knows')"    # print the lossless CST
 cargo run --example print -- "g.V( ).has( 'age' , gt(30) )"  # print canonical text
 ```
 
+## Playground
+
+`bindings/wasm` compiles the parser to WebAssembly and has a browser playground. It
+highlights the query, shows its diagnostics, the traverser type of each step, the AST,
+the CST and the canonical text. It needs `wasm-pack` and the `wasm32-unknown-unknown`
+target:
+
+```text
+task wasm:serve   # then open http://localhost:8000
+```
+
 ## Layers
 
 ```mermaid

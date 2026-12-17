@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>degremlin playground</title>
+    <!-- Maps the module name to the built files, so this page runs without a bundler. -->
+    <script type="importmap">
+      { "imports": { "degremlin": "../../pkg/web/degremlin.js" } }
+    </script>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>degremlin playground</h1>
+      <span id="version"></span>
+      <label class="example-picker">Example <select id="example"></select></label>
+    </header>
+
+    <main>
+      <section class="editor-pane">
+        <div class="editor">
+          <pre id="highlight" aria-hidden="true"></pre>
+          <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea
+          >
+        </div>
+        <ul id="diagnostics"></ul>
+      </section>
+
+      <section class="output-pane">
+        <nav role="tablist">
+          <button role="tab" data-view="steps" aria-selected="true">Steps</button>
+          <button role="tab" data-view="ast" aria-selected="false">AST</button>
+          <button role="tab" data-view="cst" aria-selected="false">CST</button>
+          <button role="tab" data-view="format" aria-selected="false">Formatted</button>
+        </nav>
+        <div id="output" role="tabpanel"></div>
+      </section>
+    </main>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,312 @@
+:root {
+  --bg: #fbfaf8;
+  --panel: #ffffff;
+  --border: #e3e0da;
+  --text: #24221f;
+  --muted: #77736b;
+  --keyword: #8a3ffc;
+  --string: #1f7a4d;
+  --number: #b45309;
+  --comment: #8f8a80;
+  --step: #0e7490;
+  --label: #be185d;
+  --error: #d92d20;
+  --warning: #b7791f;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #181715;
+    --panel: #201f1c;
+    --border: #36342f;
+    --text: #e9e6df;
+    --muted: #a19c92;
+    --keyword: #c4a3ff;
+    --string: #7fd4a4;
+    --number: #f5b26b;
+    --comment: #847f75;
+    --step: #67d4e8;
+    --label: #f79bc8;
+    --error: #ff7a6e;
+    --warning: #f2c14e;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 system-ui, sans-serif;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.example-picker {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.example-picker select {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.15rem 0.4rem;
+}
+
+#version {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.85rem;
+}
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  height: calc(100vh - 3.6rem);
+}
+
+@media (max-width: 800px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    padding: 1rem;
+  }
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0.75rem;
+}
+
+/* A transparent textarea stacked on a highlighted <pre> with identical metrics. */
+.editor {
+  position: relative;
+  flex: 1;
+  min-height: 16rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.editor > * {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0.9rem 1rem;
+  border: 0;
+  overflow: auto;
+  font: 14px/1.6 var(--mono);
+  white-space: pre;
+  tab-size: 2;
+}
+
+textarea {
+  resize: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--text);
+  outline: none;
+}
+
+textarea::selection {
+  background: color-mix(in srgb, var(--keyword) 25%, transparent);
+}
+
+#highlight .keyword { color: var(--keyword); font-weight: 600; }
+#highlight .string { color: var(--string); }
+#highlight .number { color: var(--number); }
+#highlight .comment { color: var(--comment); font-style: italic; }
+#highlight .step { color: var(--step); }
+#highlight .label { color: var(--label); }
+#highlight .warning {
+  text-decoration: wavy underline var(--warning);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+#highlight .error {
+  text-decoration: wavy underline var(--error);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+
+#diagnostics {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 10rem;
+  overflow: auto;
+}
+
+#diagnostics li {
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid var(--error);
+  background: color-mix(in srgb, var(--error) 8%, var(--panel));
+  border-radius: 4px;
+  margin-bottom: 0.4rem;
+  font-size: 0.9rem;
+}
+
+#diagnostics button {
+  font: inherit;
+  font-family: var(--mono);
+  color: var(--error);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+#diagnostics li.warning {
+  border-left-color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 8%, var(--panel));
+}
+
+#diagnostics li.warning button { color: var(--warning); }
+
+#diagnostics .note {
+  color: var(--muted);
+  padding-left: 1rem;
+}
+
+nav {
+  display: flex;
+  gap: 0.25rem;
+}
+
+nav button {
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0.25rem 0.75rem;
+  cursor: pointer;
+}
+
+nav button[aria-selected="true"] {
+  color: var(--text);
+  border-color: var(--border);
+  background: var(--panel);
+}
+
+#output {
+  flex: 1;
+  min-height: 16rem;
+  margin: 0;
+  padding: 0.9rem 1rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+#output h3 {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+#output h3:first-child {
+  margin-top: 0;
+}
+
+#output .code {
+  margin: 0;
+  font: 12.5px/1.5 var(--mono);
+  white-space: pre;
+}
+
+#output .notice {
+  margin: 0.5rem 0;
+  color: var(--muted);
+}
+
+#output button,
+#output input {
+  font: inherit;
+  color: inherit;
+}
+
+/* Editor marks driven by hovering the output pane. */
+#highlight .mark-hover { background: color-mix(in srgb, var(--keyword) 16%, transparent); }
+
+/* AST explorer */
+.toolbar {
+  display: inline-flex;
+  gap: 0.3rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.ast {
+  font: 12.5px/1.6 var(--mono);
+}
+
+.ast details > :not(summary) {
+  margin-left: 1.1rem;
+}
+
+.ast summary {
+  cursor: default;
+  border-radius: 3px;
+}
+
+.ast .ast-key { color: var(--keyword); }
+.ast .ast-leaf .ast-key { color: var(--muted); }
+.ast .ast-meta { color: var(--muted); font-size: 0.85em; }
+.ast .selectable { cursor: pointer; }
+.ast .selectable:hover { text-decoration: underline; }
+.ast .ast-current { background: color-mix(in srgb, var(--keyword) 18%, transparent); }
+
+/* Step types */
+.steps {
+  border-collapse: collapse;
+  font: 12.5px/1.6 var(--mono);
+}
+
+.steps th {
+  text-align: left;
+  color: var(--muted);
+  font-weight: 600;
+  padding-right: 1.5rem;
+}
+
+.steps td {
+  padding-right: 1.5rem;
+}
+
+.steps tr:hover td {
+  background: color-mix(in srgb, var(--keyword) 10%, transparent);
+}
+
+.steps .name { color: var(--step); cursor: pointer; }
+.steps .unknown { color: var(--muted); }
