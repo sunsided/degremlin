@@ -1,5 +1,14 @@
 # degremlin
 
+[![crates.io](https://img.shields.io/crates/v/degremlin.svg)](https://crates.io/crates/degremlin)
+[![docs.rs](https://img.shields.io/docsrs/degremlin)](https://docs.rs/degremlin)
+[![CI](https://github.com/sunsided/degremlin/actions/workflows/ci.yml/badge.svg)](https://github.com/sunsided/degremlin/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/sunsided/degremlin/graph/badge.svg)](https://codecov.io/gh/sunsided/degremlin)
+[![MSRV](https://img.shields.io/crates/msrv/degremlin)](https://crates.io/crates/degremlin)
+[![License](https://img.shields.io/crates/l/degremlin)](https://github.com/sunsided/degremlin#license)
+[![unsafe forbidden](https://img.shields.io/badge/unsafe-forbidden-success.svg)](https://github.com/rust-secure-code/safety-dance/)
+[![Playground](https://img.shields.io/badge/playground-live-blue)](https://sunsided.github.io/degremlin/)
+
 A Rust parser and static analyzer for **gremlin-lang**, the language of the Apache TinkerPop™
 `Gremlin.g4` grammar (TinkerPop 4).
 
@@ -59,10 +68,13 @@ cargo run --example print -- "g.V( ).has( 'age' , gt(30) )"  # print canonical t
 
 ## Playground
 
-`bindings/wasm` compiles the parser to WebAssembly and has a browser playground. It
-highlights the query, shows its diagnostics, the traverser type of each step, the AST,
-the CST and the canonical text. It needs `wasm-pack` and the `wasm32-unknown-unknown`
-target:
+The [playground](https://sunsided.github.io/degremlin/) runs the parser in the browser. It
+highlights the query, shows its diagnostics, the traverser type of each step, the AST, the
+CST and the canonical text.
+
+[`bindings/wasm`](https://github.com/sunsided/degremlin/tree/main/bindings/wasm) builds it,
+and also the npm package `@sunsided/degremlin` for Node.js and browsers. To run the
+playground locally, install `wasm-pack` and the `wasm32-unknown-unknown` target:
 
 ```text
 task wasm:serve   # then open http://localhost:8000
@@ -113,6 +125,15 @@ task test:conformance
 The crate has `#![forbid(unsafe_code)]`. Nesting is limited to 64 levels, so untrusted input
 cannot overflow the stack. Parsing and analysis fit a 2 MiB thread stack. The parser reports at
 most 64 errors.
+
+## MSRV
+
+The minimum supported Rust version is 1.94. CI checks it. A raise of the MSRV comes in a
+minor release and is noted in the changelog.
+
+## Contributing
+
+See [CONTRIBUTING.md](https://github.com/sunsided/degremlin/blob/main/CONTRIBUTING.md).
 
 ## License
 
