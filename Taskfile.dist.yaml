@@ -119,6 +119,18 @@ tasks:
     cmds:
       - "{{.CARGO}} test --test conformance"
 
+  test:engine:
+    desc: Run the feature-file scenarios on the engine and print the pass count
+    cmds:
+      - "{{.CARGO}} test --features engine --test engine -- --nocapture {{.CLI_ARGS}}"
+
+  test:engine:bless:
+    desc: Regenerate tests/engine_known_failures.txt
+    env:
+      ENGINE_BLESS: "1"
+    cmds:
+      - "{{.CARGO}} test --features engine --test engine"
+
   lint:
     desc: Run all linters
     cmds:

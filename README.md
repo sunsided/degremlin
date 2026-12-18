@@ -14,6 +14,7 @@
 
 - [Quick start](#quick-start)
   - [Query builder](#query-builder)
+  - [Execution engine](#execution-engine)
 - [Playground](#playground)
 - [Layers](#layers)
 - [Conformance](#conformance)
@@ -105,6 +106,41 @@ let query = traversal.build().expect("the traversal is valid Gremlin");
 assert_eq!(query.statements.len(), 1);
 ```
 
+### Execution engine
+
+With the `engine` feature, run a query against a graph store. Implement the `engine::Graph`
+trait for the store, and `engine::GraphMut` for the steps that change the graph.
+`engine::MemoryGraph` is a store in memory:
+
+```rust
+use degremlin::engine::{MemoryGraph, Object, run, run_mut};
+
+let mut graph = MemoryGraph::new();
+let setup = degremlin::parse(
+    "g.addV('person').property('name', 'marko').as('m').\
+       addV('person').property('name', 'vadas').\
+       addE('knows').from('m')",
+).expect("the setup is valid Gremlin");
+run_mut(&mut graph, &setup).expect("the setup runs");
+
+let query = degremlin::parse("g.V().has('name', 'marko').out('knows').values('name')")
+    .expect("the query is valid Gremlin");
+let names = run(&graph, &query).expect("the query runs");
+assert_eq!(names, [Object::String("vadas".into())]);
+```
+
+The engine evaluates one step at a time over all traversers, with bounds on the traversers and
+on the `repeat` loops. It does not run `match`, OLAP steps such as `pageRank`, `io`, provider
+steps such as `call`, `SubgraphStrategy` or `PartitionStrategy`, dates or meta-properties;
+these return an `Unsupported` error.
+
+[`examples/petgraph.rs`](https://github.com/sunsided/degremlin/blob/main/examples/petgraph.rs)
+implements the traits for a petgraph `StableGraph` and runs traversals from the query builder:
+
+```text
+cargo run --example petgraph --features engine,builder
+```
+
 ## Playground
 
 The [playground](https://sunsided.github.io/degremlin/) runs the parser in the browser. It
@@ -127,6 +163,7 @@ flowchart LR
     cst --> ast[typed AST]
     ast --> print[ToGremlin printer]
     ast --> hir[HIR: types, labels, diagnostics]
+    ast --> engine[engine: run against a graph]
 ```
 
 - **Lexer and CST** (`parse_cst`): every byte of the input is in the tree, errors included.
@@ -141,6 +178,8 @@ flowchart LR
 - **HIR** (`analyze`, `hir::lower`; feature `hir`, on by default): modulators such as `by` and
   `as` folded into their step, the traverser type before and after each step, nested traversals
   typed from their parent step, and label resolution.
+- **Engine** (`engine::run`, `engine::run_mut`; feature `engine`): an interpreter that runs
+  the AST against any store that implements `engine::Graph`.
 
 ## Conformance
 
@@ -153,12 +192,17 @@ analysis reports no error. The invalid queries and values of the grammar tests a
 task test:conformance
 ```
 
+The engine runs the scenarios of the feature files on the modern graph and on the empty graph,
+and compares the results with the expected results. The scenarios that it fails are listed in
+`tests/engine_known_failures.txt`. The list can only get shorter.
+
 ## Features
 
 | Feature | Default | Description |
 |---|---|---|
 | `hir` | yes | The HIR and `analyze`. |
 | `builder` | no | The query builder: the `Gremlin` trait, `g()`, `__`, `P` and the enum constants. |
+| `engine` | no | The execution engine: `run`, the `Graph` and `GraphMut` traits, and `MemoryGraph`. Enables `hir`. |
 | `serde` | no | `Serialize` for the AST, the HIR and the errors. |
 | `miette` | no | `miette::Diagnostic` for `GremlinError`. |
 

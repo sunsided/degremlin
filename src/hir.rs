@@ -32,6 +32,9 @@ pub mod arena;
 mod labels;
 mod lower;
 mod rules;
+
+#[cfg(feature = "engine")]
+pub(crate) use lower::{Unit, group};
 pub mod types;
 
 pub use arena::{Interner, LabelId};
