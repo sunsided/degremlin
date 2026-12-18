@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0](https://github.com/sunsided/degremlin/releases/tag/v0.1.0) - 2026-12-18
+
+### Added
+
+- Add git hooks, review rules and contributing guide
+- Add README badges and align the crate metadata
+- Add Codecov configuration
+- Add WebAssembly bindings and a browser playground
+- Add parse and print examples
+- Add gremlin-lang parser, typed AST and HIR analysis
+
+### Changed
+
+- Build the fuzz targets for the glibc target in CI
+- Enforce the High-assurance lint profile across the workspace
+- Automate releases with release-plz
+- Publish the wasm bindings as an npm package
+- Render mermaid diagrams in rustdoc and test README examples
+- Lint the fuzz crate and add corpus benchmarks
+- Describe the licenses with REUSE
+- Tighten cargo-deny, Dependabot and typos settings
+- Align the Taskfile and CI with the hardening baseline
+- Name the source and label notes in miette reports
+
+### Dependencies
+
+- Bump taiki-e/install-action
+
+### Fixed
+
+- Fix exponential parse time and trim HIR copies
+
+### Removed
+
+- Remove unchecked arithmetic, indexing and casts on input paths
+
 ### Added
 
 - Lexer and lossless rowan CST for gremlin-lang (TinkerPop 4.0.0-beta.4 grammar).
