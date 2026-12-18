@@ -119,11 +119,24 @@ tasks:
     cmds:
       - "{{.CARGO}} test --test conformance"
 
+  test:engine:
+    desc: Run the feature-file scenarios on the engine and print the pass count
+    cmds:
+      - "{{.CARGO}} test --features engine --test engine -- --nocapture {{.CLI_ARGS}}"
+
+  test:engine:bless:
+    desc: Regenerate tests/engine_known_failures.txt
+    env:
+      ENGINE_BLESS: "1"
+    cmds:
+      - "{{.CARGO}} test --features engine --test engine"
+
   lint:
     desc: Run all linters
     cmds:
       - task: lint:clippy
       - task: lint:table
+      - task: lint:builder
       - task: lint:separators
       - task: lint:readme
       - task: lint:typos
@@ -151,6 +164,16 @@ tasks:
     desc: Check that the step table matches the vendored Gremlin.g4
     cmds:
       - python3 scripts/gen_table.py tests/upstream/Gremlin.g4 | rustfmt --edition 2024 --emit stdout | diff - src/ast/steps/table.rs
+
+  lint:builder:
+    desc: Check that the generated builder methods match the step table
+    cmds:
+      - python3 scripts/gen_builder.py | rustfmt --edition 2024 --emit stdout | diff - src/builder/generated.rs
+
+  gen:builder:
+    desc: Regenerate the builder methods from the step table
+    cmds:
+      - python3 scripts/gen_builder.py | rustfmt --edition 2024 --emit stdout > src/builder/generated.rs
 
   lint:separators:
     desc: Fail on `// ----` style separator comments (split the file into modules instead)

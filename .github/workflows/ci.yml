@@ -66,6 +66,8 @@ jobs:
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - name: Step table matches the vendored Gremlin.g4
         run: python3 scripts/gen_table.py tests/upstream/Gremlin.g4 | rustfmt --edition 2024 --emit stdout | diff - src/ast/steps/table.rs
+      - name: Builder methods match the step table
+        run: python3 scripts/gen_builder.py | rustfmt --edition 2024 --emit stdout | diff - src/builder/generated.rs
 
   no-default-features:
     name: clippy + test (no default features)

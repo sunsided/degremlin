@@ -44,6 +44,12 @@
 //! [rowan]: https://docs.rs/rowan
 
 pub mod ast;
+#[cfg(feature = "builder")]
+#[cfg_attr(docsrs, doc(cfg(feature = "builder")))]
+pub mod builder;
+#[cfg(feature = "engine")]
+#[cfg_attr(docsrs, doc(cfg(feature = "engine")))]
+pub mod engine;
 pub mod error;
 #[cfg(feature = "hir")]
 #[cfg_attr(docsrs, doc(cfg(feature = "hir")))]
@@ -203,7 +209,8 @@ pub fn analyze(query: &Query) -> Result<hir::HirQuery<'_>> {
 }
 
 /// Doctests for the code examples in README.md (not part of the API). The
-/// examples call [`analyze`], so they need the `hir` feature.
-#[cfg(all(doctest, feature = "hir"))]
+/// examples call [`analyze`], the query builder and the engine, so they need the
+/// `hir`, `builder` and `engine` features.
+#[cfg(all(doctest, feature = "hir", feature = "builder", feature = "engine"))]
 #[doc = include_str!("../README.md")]
 mod readme_doctests {}
