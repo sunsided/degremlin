@@ -1,113 +1,278 @@
+# Keep in sync with `task ci` in the Taskfile. Job `name:`s are the required status checks.
 name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
+  merge_group:
 
-permissions:
-  contents: read
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  NEXTEST_NO_TESTS: warn
 
 jobs:
-  fmt:
-    name: cargo fmt --check
+  branch:
+    name: branch name
+    # Runs on PRs and merge queues (detached HEAD passes) so it can be a required check.
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
-      - name: Run rustfmt check
-        run: cargo fmt --check
+      # Set BRANCH_FLOW to gitflow for Git Flow repositories (same value as in the Taskfile).
+      - run: sh scripts/check-branch.sh "$HEAD_REF" github
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+
+  fmt:
+    name: rustfmt
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master # zizmor: ignore[ref-version-mismatch]
+        with:
+          toolchain: stable
+          components: rustfmt
+      - run: cargo fmt --all --check
 
   clippy:
-    name: cargo clippy
+    name: clippy
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
-      - name: Run clippy
-        run: cargo clippy --all-targets --locked -- -D warnings
-      - name: Run clippy (all features)
-        run: cargo clippy --all-targets --all-features --locked -- -D warnings
-      - name: Check the step table against Gremlin.g4
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master # zizmor: ignore[ref-version-mismatch]
+        with:
+          toolchain: stable
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - name: Step table matches the vendored Gremlin.g4
         run: python3 scripts/gen_table.py tests/upstream/Gremlin.g4 | rustfmt --edition 2024 --emit stdout | diff - src/ast/steps/table.rs
 
-
-  test:
-    name: cargo test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
-      - name: Run tests
-        run: cargo test --all-features --locked
-
-
-  msrv:
-    name: cargo check (MSRV 1.94)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # Keep in sync with `rust-version` in Cargo.toml.
-      - uses: dtolnay/rust-toolchain@2d81d658c8c4093152107cdb91c1e9545a9f992c # 1.94
-      - name: Check the main crate
-        run: cargo check --all-features --locked
-
   no-default-features:
-    name: cargo clippy + test (no default features)
+    name: clippy + test (no default features)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
-      - name: Run clippy
-        run: cargo clippy --all-targets --no-default-features --locked -- -D warnings
-      - name: Run tests
-        run: cargo test --no-default-features --locked
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master # zizmor: ignore[ref-version-mismatch]
+        with:
+          toolchain: stable
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo clippy --all-targets --no-default-features --locked -- -D warnings
+      - run: cargo test --no-default-features --locked
+
+  style:
+    name: style (separators, README links, typos, review index, mermaid)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: No `// ----` separator comments
+        run: "! grep -rnE --include='*.rs' --exclude-dir=target --exclude-dir=.git '^[[:space:]]*//+[[:space:]]*[-=*#~_/]{4,}' ."
+      - name: Absolute URLs in README files
+        run: "! grep -rnoE --include='README.md' --exclude-dir=target --exclude-dir=.git --exclude-dir=review --exclude-dir=node_modules --exclude-dir=pkg '(\\]\\(|src=\")[^)\"]*' . | grep -vE ':(\\]\\(|src=\")(https?://|#|mailto:)'"
+      - name: Typos
+        uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
+      - name: Review index is current
+        run: python3 scripts/review-index.py --check
+      - name: Mermaid diagrams render
+        run: python3 scripts/lint-mermaid.py
+        env:
+          MMDC: npx --yes @mermaid-js/mermaid-cli@12.2.0
+          MMDC_NO_SANDBOX: "1"
 
   doc:
-    name: cargo doc
+    name: rustdoc
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      RUSTDOCFLAGS: -D warnings
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
-      - name: Build documentation
-        env:
-          RUSTDOCFLAGS: -D warnings
-        run: cargo doc --no-deps --all-features --document-private-items --locked
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master # zizmor: ignore[ref-version-mismatch]
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo doc --workspace --all-features --no-deps --document-private-items
 
-
-  deny-typos:
-    name: cargo deny + typos
-    runs-on: ubuntu-latest
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # The parser has no platform-specific code.
+        os: [ubuntu-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master # zizmor: ignore[ref-version-mismatch]
         with:
-          tool: cargo-deny,typos-cli
-      - name: Check licenses, advisories and sources
-        run: cargo deny check
-      - name: Check spelling
-        run: typos
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-nextest
+      - run: cargo nextest run --workspace --all-features --locked
+      - run: cargo test --workspace --all-features --doc
+
+  coverage:
+    name: coverage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master # zizmor: ignore[ref-version-mismatch]
+        with:
+          toolchain: stable
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-llvm-cov,cargo-nextest
+      - run: cargo llvm-cov nextest --workspace --all-features --lcov --output-path lcov.info
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: lcov.info
+          fail_ci_if_error: true
+          # OIDC everywhere except fork PRs, which get no id-token and upload tokenless instead.
+          use_oidc: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) }}
+
+  deny:
+    name: cargo-deny
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          command: check
+          arguments: --all-features
+
+  msrv:
+    name: MSRV
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master # zizmor: ignore[ref-version-mismatch]
+        with:
+          toolchain: stable
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-hack
+      - run: cargo hack check --rust-version --workspace --all-targets --ignore-private
+
+  # Checks only library crates with a crates.io release: others have no baseline (docs/ci.md).
+  semver:
+    name: semver
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Find published library crates
+        id: published
+        shell: bash
+        run: |
+          # The sparse index knows only released crates, unlike `cargo info`,
+          # which also resolves workspace members.
+          published=()
+          while read -r name; do
+            lower=${name,,}
+            case ${#lower} in
+              1) prefix=1 ;;
+              2) prefix=2 ;;
+              3) prefix=3/${lower:0:1} ;;
+              *) prefix=${lower:0:2}/${lower:2:2} ;;
+            esac
+            status=$(curl -sS -o /dev/null -w '%{http_code}' "https://index.crates.io/$prefix/$lower")
+            case $status in
+              200) published+=("$name") ;;
+              404) echo "::notice::$name has no crates.io release yet; skipping its semver check" ;;
+              *) echo "::error::crates.io index returned HTTP $status for $name"; exit 1 ;;
+            esac
+          done < <(cargo metadata --no-deps --format-version 1 | jq -r '.packages[]
+            | select(.publish != [])
+            | select(any(.targets[].kind[]; . == "lib" or . == "rlib"))
+            | .name')
+          echo "packages=$(IFS=,; echo "${published[*]}")" >> "$GITHUB_OUTPUT"
+      - if: steps.published.outputs.packages != ''
+        uses: obi1kenobi/cargo-semver-checks-action@ca1782ea2c032f531b2c3fc696c447fa4962536d # v2.10
+        with:
+          package: ${{ steps.published.outputs.packages }}
+
+  fuzz:
+    name: fuzz targets build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master # zizmor: ignore[ref-version-mismatch]
+        with:
+          toolchain: nightly
+          components: rustfmt, clippy
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-fuzz
+      - run: cargo +nightly fuzz build
+        working-directory: fuzz
+      - run: cargo fmt --all --check && cargo +nightly clippy --all-targets -- -D warnings
+        working-directory: fuzz
 
   wasm:
     name: wasm playground (build, test)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,38 +299,3 @@ jobs:
       - name: Assemble the playground
         working-directory: bindings/wasm
         run: node scripts/site.mjs
-
-  dependencies:
-    name: Dependency Submission
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@2d81d658c8c4093152107cdb91c1e9545a9f992c # stable
-
-      - name: Cache Cargo artifacts
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-
-      - name: Install cargo-sbom
-        uses: psastras/sbom-rs/actions/install-cargo-sbom@9ecc460b937ac5558c4f8ebebc9e07d2bdbef67b # cargo-sbom-v0.10.0
-
-      - name: Generate SBOM
-        run: cargo-sbom --output-format=spdx_json_2_3 > sbom.json
-
-      - name: Upload SBOM as artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: sbom
-          path: sbom.json
-
-      - name: Submit dependencies to GitHub
-        uses: advanced-security/spdx-dependency-submission-action@b009efcf8b9d562a4569d2028c276522232e631f # v0.4.0
-        with:
-          filePath: sbom.json
