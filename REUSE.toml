@@ -1,0 +1,22 @@
+version = 1
+
+# Default: everything under the project license expression.
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Markus Mayer"
+SPDX-License-Identifier = "EUPL-1.2 OR MIT OR Apache-2.0"
+
+# Examples are public domain so readers can copy them freely.
+[[annotations]]
+path = "examples/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Markus Mayer"
+SPDX-License-Identifier = "CC0-1.0"
+
+# Vendored Apache TinkerPop grammar, feature files and test data (see tests/upstream/NOTICE).
+[[annotations]]
+path = "tests/upstream/**"
+precedence = "override"
+SPDX-FileCopyrightText = "The Apache Software Foundation"
+SPDX-License-Identifier = "Apache-2.0"

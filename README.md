@@ -118,8 +118,15 @@ most 64 errors.
 
 Licensed under any of
 
-- European Union Public Licence 1.2 ([LICENSE-EUPL](LICENSE-EUPL)),
-- MIT license ([LICENSE-MIT](LICENSE-MIT)),
-- Apache License 2.0 ([LICENSE-APACHE](LICENSE-APACHE)),
+- European Union Public Licence 1.2 ([LICENSE-EUPL](https://github.com/sunsided/degremlin/blob/main/LICENSE-EUPL)),
+- MIT license ([LICENSE-MIT](https://github.com/sunsided/degremlin/blob/main/LICENSE-MIT)),
+- Apache License 2.0 ([LICENSE-APACHE](https://github.com/sunsided/degremlin/blob/main/LICENSE-APACHE)),
 
-at your option.
+at your option. The code in [`examples/`](https://github.com/sunsided/degremlin/tree/main/examples)
+is public domain under [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/), so you can
+copy it into anything. The vendored Apache TinkerPop files in `tests/upstream/` stay under the
+Apache License 2.0. [`REUSE.toml`](https://github.com/sunsided/degremlin/blob/main/REUSE.toml)
+maps every path to its license.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in
+this work by you shall be licensed as above, without any additional terms or conditions.
