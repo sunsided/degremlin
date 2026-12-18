@@ -289,4 +289,3 @@ Feature: Step - property()
     And the graph should return 3 for count of "g.V().has(\"employee\",\"name\",\"Omar Said\").properties(\"title\")"
     And the graph should return 1 for count of "g.V().has(\"employee\",\"name\",\"Omar Said\").properties(\"title\").hasValue(\"senior engineer\").has(\"until\",datetime(\"2024-01-01T00:00:00Z\"))"
     And the graph should return 1 for count of "g.V().has(\"employee\",\"name\",\"Omar Said\").properties(\"title\").hasValue(\"manager\").has(\"since\",datetime(\"2024-01-01T00:00:00Z\")).hasNot(\"until\")"
-

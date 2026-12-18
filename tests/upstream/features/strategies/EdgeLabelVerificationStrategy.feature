@@ -60,4 +60,3 @@ Feature: Step - EdgeLabelVerificationStrategy
       | v[vadas] |
       | v[josh] |
       | v[ripple]  |
-

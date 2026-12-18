@@ -17,7 +17,7 @@
 
 @GraphComputerOnly @StepClassMap @StepPeerPressure
 Feature: Step - peerPressure()
-                
+
   Scenario: g_V_peerPressure_hasXclusterX
     Given the modern graph
     And the traversal of
@@ -60,4 +60,3 @@ Feature: Step - peerPressure()
       | m[{"name": ["josh"], "cluster": [4]}] |
       | m[{"name": ["ripple"], "cluster": [4]}] |
       | m[{"name": ["peter"], "cluster": [6]}] |
-

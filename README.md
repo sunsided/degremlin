@@ -9,6 +9,21 @@
 [![unsafe forbidden](https://img.shields.io/badge/unsafe-forbidden-success.svg)](https://github.com/rust-secure-code/safety-dance/)
 [![Playground](https://img.shields.io/badge/playground-live-blue)](https://sunsided.github.io/degremlin/)
 
+<!-- START doctoc generated TOC please keep comment here to allow auto update -->
+<!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
+
+- [Quick start](#quick-start)
+- [Playground](#playground)
+- [Layers](#layers)
+- [Conformance](#conformance)
+- [Features](#features)
+- [Safety](#safety)
+- [MSRV](#msrv)
+- [Contributing](#contributing)
+- [License](#license)
+
+<!-- END doctoc -->
+
 A Rust parser and static analyzer for **gremlin-lang**, the language of the Apache TinkerPop™
 `Gremlin.g4` grammar (TinkerPop 4).
 

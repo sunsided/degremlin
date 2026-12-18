@@ -651,7 +651,7 @@ Feature: Step - range()
       """
     When iterated to list
     Then the result should have a count of 3
-    
+
   Scenario: g_V_hasXnameXHEY_BO_DIDDLEYXX_repeatXunionXoutXfollowedByX_order_byXnameX_limitX2X_outXsungByX_order_byXnameX_limitX1XXX_timesX2X
     Given the grateful graph
     And the traversal of

@@ -106,7 +106,7 @@ Feature: Step - asDate()
       """
     When iterated to list
     Then the traversal will raise an error with message containing text of "Can't parse"
-    
+
   #  asDate should be round-trippable with asNumber
 
   Scenario: g_V_valuesXbirthdayX_asDate_asNumber_asDate

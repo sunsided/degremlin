@@ -219,7 +219,7 @@ Feature: Comparability
       """
     When iterated to list
     Then the result should be empty
-    
+
   @GraphComputerVerificationInjectionNotSupported
   Scenario: InjectXNaNX_eqX1dX
     Given the empty graph
@@ -542,7 +542,7 @@ Feature: Comparability
     When iterated to list
     Then the result should be empty
 
-    
+
   ######################################################
   ## Compare across types
   ######################################################
@@ -1240,7 +1240,7 @@ Feature: Comparability
   ######################################################
   ## Infinity vs. Infinity
   ######################################################
-    
+
   @GraphComputerVerificationInjectionNotSupported
   Scenario: InjectXInfX_eqXInfX
     Given the empty graph

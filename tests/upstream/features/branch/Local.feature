@@ -236,7 +236,7 @@ Feature: Step - local()
       | p[v[marko],v[lop],v[peter]] |
       | p[v[peter],v[lop],v[marko]] |
       | p[v[peter],v[lop],v[josh]] |
-  
+
   # Traverser's sack value should be carried over from local traversal
 
   Scenario: g_withSackX0LX_V_in_barrier_localXsackXsumX_byXageXX_sack

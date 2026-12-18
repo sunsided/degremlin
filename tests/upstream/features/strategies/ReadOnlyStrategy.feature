@@ -100,4 +100,3 @@ Feature: Step - ReadOnlyStrategy
       """
     When iterated to list
     Then the traversal will raise an error with message containing text of "The provided traversal has a mutating step and thus is not read only"
-

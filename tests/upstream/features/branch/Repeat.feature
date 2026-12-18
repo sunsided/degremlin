@@ -65,7 +65,7 @@ Feature: Step - repeat()
     Given the modern graph
     And the traversal of
       """
-      g.V().repeat(__.out()).times(2) 
+      g.V().repeat(__.out()).times(2)
       """
     When iterated to list
     Then the result should be unordered

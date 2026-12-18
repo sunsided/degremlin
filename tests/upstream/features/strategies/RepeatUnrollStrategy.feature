@@ -185,7 +185,7 @@ Feature: Step - RepeatUnrollStrategy
       | v[vadas] |
       | v[vadas] |
       | v[vadas] |
-    
+
   # this traversal is not expected to be unrolled by the strategy but should have consistent semantics compared to traversal without the strategy applied
   @WithRepeatUnrollStrategy
   @GraphComputerVerificationStrategyNotSupported
@@ -207,7 +207,7 @@ Feature: Step - RepeatUnrollStrategy
       """
     When iterated to list
     Then the result should have a count of 1
-    
+
   # this traversal is not expected to be unrolled by the strategy but should have consistent semantics compared to traversal without the strategy applied
   @WithRepeatUnrollStrategy
   @GraphComputerVerificationStrategyNotSupported

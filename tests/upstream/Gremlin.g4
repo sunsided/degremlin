@@ -3472,4 +3472,3 @@ IdentifierPart
     | [\uFF10-\uFF19]
     | [\uFFF9-\uFFFB]
     ;
-

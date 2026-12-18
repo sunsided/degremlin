@@ -1237,7 +1237,7 @@ Feature: Step - mergeE()
     Then the result should have a count of 2
     And the graph should return 1 for count of "g.E()"
     And the graph should return 1 for count of "g.E().hasLabel(\"knows\").has(\"matched\",\"Y\")"
-    
+
   Scenario: g_injectXlabel_knows_out_marko_in_vadas_x4X_mergeE_optionXonMatch_projectXmatchCountX_byXE_hasLabelXknowsX_coalesceXvaluesXmatchCountX_mathX_plus_1X_constantX1XXXX
     Given the empty graph
     And the graph initializer of

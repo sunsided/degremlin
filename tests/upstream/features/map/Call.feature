@@ -269,4 +269,3 @@ Feature: Step - call()
       | m[{"vertex": "v[josh]",   "degree": "d[2].l"}] |
       | m[{"vertex": "v[ripple]", "degree": "d[0].l"}] |
       | m[{"vertex": "v[peter]",  "degree": "d[1].l"}] |
-
