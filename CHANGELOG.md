@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2](https://github.com/sunsided/degremlin/compare/v0.1.1...v0.1.2) - 2026-12-18
+
+### Added
+
+- Add an execution engine that runs traversals against a graph
+- Add a builder example
+- Add a query builder with a generated Gremlin trait
+
+### Changed
+
+- Reject an explicit id that equals a used id by value
+- Mark the public engine types non-exhaustive
+- Count repeat loops in the step and check every scenario expectation
+- Check the raw texts of a built traversal before parsing it
+
+### Fixed
+
+- Fix the crates.io publish step writing its log into the checkout
+
 ## [0.1.1](https://github.com/sunsided/degremlin/releases/tag/v0.1.1) - 2026-12-18
 
 ### Changed
