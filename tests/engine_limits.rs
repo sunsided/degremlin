@@ -1,7 +1,7 @@
-//! Tests of the engine limits and of the read-only `run`, which the feature files
-//! cannot show.
+//! Tests of the engine limits, the read-only `run` and the ids of `MemoryGraph`,
+//! which the feature files cannot show.
 
-use degremlin::engine::{EngineErrorKind, Limits, MemoryGraph, Options, run, run_with};
+use degremlin::engine::{EngineErrorKind, Limits, MemoryGraph, Options, run, run_mut, run_with};
 
 /// Returns the error kind of `query` on an empty graph with `options`.
 fn error_kind(query: &str, options: &Options) -> Option<EngineErrorKind> {
@@ -41,4 +41,13 @@ fn run_rejects_mutation() {
         error_kind("g.addV('person')", &Options::default()),
         Some(EngineErrorKind::ReadOnly)
     );
+}
+
+#[test]
+fn explicit_id_equal_by_value_is_a_duplicate() {
+    let mut graph = MemoryGraph::new();
+    let query = degremlin::parse("g.addV('a').property(T.id, 1).addV('b').property(T.id, 1L)")
+        .expect("the query is valid Gremlin");
+    let err = run_mut(&mut graph, &query).expect_err("the second id is taken");
+    assert_eq!(err.kind, EngineErrorKind::Graph);
 }

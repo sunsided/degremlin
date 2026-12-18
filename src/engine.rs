@@ -175,7 +175,9 @@ impl From<crate::GremlinError> for EngineError {
 /// Runs `query` against `graph`, which the query must not change.
 ///
 /// The query can hold more than one statement. The engine runs them in order and
-/// returns the results of the last one.
+/// returns the results of the last one. Each statement starts from a new source,
+/// so the source methods of one statement, such as `withStrategies`, do not apply
+/// to the next one. A traversal source is immutable in `TinkerPop` too.
 ///
 /// # Errors
 ///

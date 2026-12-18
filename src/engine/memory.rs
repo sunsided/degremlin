@@ -195,7 +195,7 @@ impl Graph for MemoryGraph {
 impl GraphMut for MemoryGraph {
     fn add_vertex(&mut self, id: Option<Object>, label: &str) -> Result<Element, GraphError> {
         let id = match id {
-            Some(id) if self.vertex(&id).is_some() => {
+            Some(id) if self.uses_id(IdKind::Vertex, &id) => {
                 return Err(GraphError::new(format!(
                     "vertex with id {id} already exists"
                 )));
@@ -229,7 +229,7 @@ impl GraphMut for MemoryGraph {
         }
 
         let id = match id {
-            Some(id) if self.edge(&id).is_some() => {
+            Some(id) if self.uses_id(IdKind::Edge, &id) => {
                 return Err(GraphError::new(format!("edge with id {id} already exists")));
             }
             Some(id) => id,
