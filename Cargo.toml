@@ -29,7 +29,7 @@ exclude = ["fuzz"]
 
 # The wasm bindings share the parser's version: the npm package follows each crates.io release.
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.94"
 authors = ["Markus Mayer <widemeadows@gmail.com>"]
