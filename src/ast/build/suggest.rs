@@ -24,31 +24,42 @@ pub(crate) fn closest<'a>(
 
 /// Returns the Levenshtein distance between `a` and `b`, ignoring ASCII
 /// case differences at half cost (rounded down).
+///
+/// The table holds doubled costs, so a case slip can cost 1 and every other
+/// edit 2. It keeps one row of `b.len() + 1` cells and builds the next row
+/// from it. Saturating additions keep the costs exact up to `usize::MAX / 2`
+/// characters.
 fn distance(a: &str, b: &str) -> usize {
-    let a: Vec<char> = a.chars().collect();
     let b: Vec<char> = b.chars().collect();
-    let mut prev: Vec<usize> = (0..=b.len()).map(|j| j * 2).collect();
-    let mut cur = vec![0; b.len() + 1];
-    for (i, ca) in a.iter().enumerate() {
-        cur[0] = (i + 1) * 2;
-        for (j, cb) in b.iter().enumerate() {
-            let substitution = if ca == cb {
-                0
-            } else if ca.eq_ignore_ascii_case(cb) {
-                // A case slip is likelier than another letter.
-                1
-            } else {
-                2
-            };
-            cur[j + 1] = (prev[j] + substitution)
-                .min(prev[j + 1] + 2)
-                .min(cur[j] + 2);
+    let mut prev: Vec<usize> = (0..=b.len()).map(|j| j.saturating_mul(2)).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut left = i.saturating_add(1).saturating_mul(2);
+        let mut cur = Vec::with_capacity(prev.len());
+        cur.push(left);
+        for ((cb, diagonal), up) in b.iter().zip(&prev).zip(prev.iter().skip(1)) {
+            left = diagonal
+                .saturating_add(substitution_cost(ca, *cb))
+                .min(up.saturating_add(2))
+                .min(left.saturating_add(2));
+            cur.push(left);
         }
 
-        std::mem::swap(&mut prev, &mut cur);
+        prev = cur;
     }
 
-    prev[b.len()] / 2
+    prev.last().map_or(0, |doubled| doubled / 2)
+}
+
+/// Returns the doubled cost to replace `a` by `b`: 0 for the same character,
+/// 1 for a case slip, which is likelier than another letter, and 2 otherwise.
+fn substitution_cost(a: char, b: char) -> usize {
+    if a == b {
+        0
+    } else if a.eq_ignore_ascii_case(&b) {
+        1
+    } else {
+        2
+    }
 }
 
 /// Creates an [`ErrorKind::UnknownMethod`] error, with a suggestion from

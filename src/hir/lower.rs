@@ -383,7 +383,7 @@ fn group<'a>(steps: &[&'a Step]) -> Vec<Unit<'a>> {
         let after_repeat = units.last().is_some_and(|u| u.main.name == "repeat");
         if rules::is_loop_modulator(step.name)
             && !after_repeat
-            && next_main_is_repeat(&steps[i + 1..])
+            && next_main_is_repeat(steps.get(i.saturating_add(1)..).unwrap_or_default())
         {
             deferred.push(step);
             continue;
@@ -481,9 +481,9 @@ fn choose_branches(
         .skip(usize::from(condition_is_traversal))
         .map(|c| c.output)
         .collect();
-    match branches.len() {
-        0 => Vec::new(),
-        1 => vec![branches[0], input],
+    match *branches.as_slice() {
+        [] => Vec::new(),
+        [only] => vec![only, input],
         _ => branches,
     }
 }

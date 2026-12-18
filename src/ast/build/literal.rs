@@ -106,7 +106,8 @@ fn octal_escape(first: char, chars: &mut std::iter::Peekable<std::str::Chars<'_>
     for _ in 1..max_digits {
         match chars.peek().and_then(|c| c.to_digit(8)) {
             Some(d) => {
-                value = value * 8 + d;
+                // At most 3 octal digits: the value stays below 512.
+                value = value.saturating_mul(8).saturating_add(d);
                 chars.next();
             }
             None => break,
@@ -123,11 +124,12 @@ fn unicode_escape(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> char 
         chars.next();
     }
 
-    let mut value = 0;
+    let mut value = 0_u32;
     for _ in 0..4 {
         match chars.peek().and_then(|c| c.to_digit(16)) {
             Some(d) => {
-                value = value * 16 + d;
+                // At most 4 hex digits: the value stays below 0x10000.
+                value = value.saturating_mul(16).saturating_add(d);
                 chars.next();
             }
             None => break,

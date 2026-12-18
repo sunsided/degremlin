@@ -13,8 +13,6 @@
 //! assert_eq!(query.to_gremlin(), r#"g.V().has("name", "marko")"#);
 //! ```
 
-use std::fmt::Write as _;
-
 use crate::ast::enums::EnumValue;
 use crate::ast::predicate::{Predicate, PredicateKind};
 use crate::ast::query::{
@@ -203,9 +201,12 @@ fn write_literal_call(out: &mut String, kind: &ValueKind) {
             nanos,
             negative,
         } => {
-            let _ = write!(out, "Duration({}, {}", seconds.text, nanos.text);
+            out.push_str("Duration(");
+            out.push_str(&seconds.text);
+            out.push_str(", ");
+            out.push_str(&nanos.text);
             if let Some(b) = negative {
-                let _ = write!(out, ", {b}");
+                out.push_str(if *b { ", true" } else { ", false" });
             }
 
             out.push(')');
@@ -249,7 +250,7 @@ fn write_optional_string_call(out: &mut String, name: &str, arg: Option<&StringL
 
 /// Writes an enum constant.
 fn write_enum(out: &mut String, constant: &EnumValue) {
-    let _ = write!(out, "{constant}");
+    out.push_str(&constant.to_string());
 }
 
 /// Writes a parenthesized, comma-separated argument list.
@@ -356,7 +357,8 @@ fn write_quoted(out: &mut String, text: &str) {
             c if c.is_control() => {
                 let mut units = [0_u16; 2];
                 for unit in c.encode_utf16(&mut units) {
-                    let _ = write!(out, "\\u{unit:04x}");
+                    out.push_str("\\u");
+                    push_hex4(out, *unit);
                 }
             }
             c => out.push(c),
@@ -364,4 +366,13 @@ fn write_quoted(out: &mut String, text: &str) {
     }
 
     out.push('"');
+}
+
+/// Appends `unit` as exactly 4 lowercase hex digits.
+fn push_hex4(out: &mut String, unit: u16) {
+    for shift in [12_u32, 8, 4, 0] {
+        let nibble = unit.checked_shr(shift).unwrap_or(0) & 0xF;
+        let digit = char::from_digit(u32::from(nibble), 16).unwrap_or('0');
+        out.push(digit);
+    }
 }

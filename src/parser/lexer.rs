@@ -69,7 +69,7 @@ impl<'a> Lexer<'a> {
 
         Token {
             kind,
-            len: self.pos - start,
+            len: self.pos.saturating_sub(start),
             error,
         }
     }
@@ -128,13 +128,13 @@ impl<'a> Lexer<'a> {
             b',' => SyntaxKind::COMMA,
             b':' => SyntaxKind::COLON,
             b'.' if rest.starts_with("..") => {
-                self.pos += 2;
+                self.advance(2);
                 return Some(SyntaxKind::DOT_DOT);
             }
             b'.' if !rest[1..].starts_with(|c: char| c.is_ascii_digit()) => SyntaxKind::DOT,
             _ => return None,
         };
-        self.pos += 1;
+        self.advance(1);
 
         Some(kind)
     }
@@ -155,11 +155,11 @@ impl<'a> Lexer<'a> {
     fn number(&mut self) -> (SyntaxKind, Option<ErrorKind>) {
         let start = self.pos;
         if self.peek().is_some_and(|c| c == '+' || c == '-') {
-            self.pos += 1;
+            self.advance(1);
         }
 
         if is_word(self.rest(), "Infinity") {
-            self.pos += "Infinity".len();
+            self.advance("Infinity".len());
             return (SyntaxKind::FLOAT, None);
         }
 
@@ -177,7 +177,7 @@ impl<'a> Lexer<'a> {
 
     /// Reads a hex integer after its sign. Returns its kind and validity.
     fn hex_number(&mut self) -> (SyntaxKind, bool) {
-        self.pos += 2;
+        self.advance(2);
         let digits = self.eat_while(|c| c.is_ascii_hexdigit() || c == '_');
         self.eat_one_of("bBsSnNiIlL");
 
@@ -196,14 +196,14 @@ impl<'a> Lexer<'a> {
         if self.rest().starts_with('.')
             && self.rest()[1..].starts_with(|c: char| c.is_ascii_digit())
         {
-            self.pos += 1;
+            self.advance(1);
             let fraction = self.eat_while(|c| c.is_ascii_digit() || c == '_');
             valid &= is_digit_group(fraction, char::is_ascii_digit);
             is_float = true;
         }
 
         if self.at_exponent() {
-            self.pos += 1;
+            self.advance(1);
             self.eat_one_of("+-");
             let exponent = self.eat_while(|c| c.is_ascii_digit() || c == '_');
             valid &= is_digit_group(exponent, char::is_ascii_digit);
@@ -237,7 +237,7 @@ impl<'a> Lexer<'a> {
 
     /// Reads a string or character literal that starts with `quote`.
     fn string(&mut self, quote: char) -> (SyntaxKind, Option<ErrorKind>) {
-        self.pos += 1;
+        self.advance(1);
         let mut units = 0_usize;
         let mut error = None;
         loop {
@@ -256,7 +256,7 @@ impl<'a> Lexer<'a> {
                 error.get_or_insert(bad);
             }
 
-            units += 1;
+            units = units.saturating_add(1);
         }
 
         let kind = if units == 1 && self.eat_one_of("c") {
@@ -272,7 +272,7 @@ impl<'a> Lexer<'a> {
     /// Reads an escape sequence after its `\`. Returns the error of an
     /// invalid escape.
     fn escape(&mut self) -> Option<ErrorKind> {
-        let start = self.pos - 1;
+        let start = self.pos.saturating_sub(1);
         let c = self.peek()?;
         match c {
             'b' | 't' | 'n' | 'f' | 'r' | '"' | '\'' | '\\' | '\n' => self.bump_char(),
@@ -291,7 +291,7 @@ impl<'a> Lexer<'a> {
                     .take(4)
                     .take_while(char::is_ascii_hexdigit)
                     .count();
-                self.pos += digits;
+                self.advance(digits);
                 if digits < 4 {
                     return Some(self.invalid_escape(start));
                 }
@@ -319,7 +319,7 @@ impl<'a> Lexer<'a> {
             .take(max)
             .take_while(|c| ('0'..='7').contains(c))
             .count();
-        self.pos += digits;
+        self.advance(digits);
     }
 
     /// Returns the error for the escape that starts at byte `start`.
@@ -327,6 +327,15 @@ impl<'a> Lexer<'a> {
         ErrorKind::InvalidEscape {
             escape: self.input[start..self.pos].to_string(),
         }
+    }
+
+    /// Moves the read position `len` bytes forward.
+    ///
+    /// The callers pass lengths of characters or of ASCII runs that they have
+    /// just read, so the new position is a character boundary. The position
+    /// never passes the end of the input, so [`Lexer::rest`] cannot panic.
+    fn advance(&mut self, len: usize) {
+        self.pos = self.pos.saturating_add(len).min(self.input.len());
     }
 
     /// Returns the unread input.
@@ -342,7 +351,7 @@ impl<'a> Lexer<'a> {
     /// Consumes one character, if any.
     fn bump_char(&mut self) {
         if let Some(c) = self.peek() {
-            self.pos += c.len_utf8();
+            self.advance(c.len_utf8());
         }
     }
 
@@ -350,7 +359,7 @@ impl<'a> Lexer<'a> {
     fn eat_one_of(&mut self, chars: &str) -> bool {
         match self.peek() {
             Some(c) if chars.contains(c) => {
-                self.pos += c.len_utf8();
+                self.advance(c.len_utf8());
                 true
             }
             _ => false,
@@ -364,7 +373,7 @@ impl<'a> Lexer<'a> {
             .rest()
             .find(|c: char| !pred(c))
             .unwrap_or(self.rest().len());
-        self.pos += len;
+        self.advance(len);
 
         &self.input[start..self.pos]
     }
@@ -424,6 +433,10 @@ mod tests {
     use super::*;
 
     /// Returns the kinds and texts of the non-trivia tokens of `input`.
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "the token lengths add up to the input length, which fits in usize"
+    )]
     fn lex(input: &str) -> Vec<(SyntaxKind, &str)> {
         let mut pos = 0;
         tokenize(input)

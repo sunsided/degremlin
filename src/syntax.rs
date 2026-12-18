@@ -127,6 +127,10 @@ impl SyntaxKind {
 }
 
 impl From<SyntaxKind> for rowan::SyntaxKind {
+    #[expect(
+        clippy::as_conversions,
+        reason = "SyntaxKind is repr(u16) without explicit discriminants, so the cast is exact"
+    )]
     fn from(kind: SyntaxKind) -> Self {
         Self(kind as u16)
     }

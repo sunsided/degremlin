@@ -186,7 +186,8 @@ fn match_overload(params: &[Param], args: &[cst::Arg]) -> Result<Vec<Value>, (us
 /// Returns true if `count` arguments fit `params`.
 fn arity_fits(params: &[Param], count: usize) -> bool {
     match params.last() {
-        Some(Param::Many(_)) => count + 1 >= params.len(),
+        // `Many` accepts zero arguments, so the count may be one short of the list.
+        Some(Param::Many(_)) => count.saturating_add(1) >= params.len(),
         _ => count == params.len(),
     }
 }

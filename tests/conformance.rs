@@ -24,7 +24,6 @@
 //! `CONFORMANCE_BLESS=1 cargo test --test conformance`.
 
 use std::collections::BTreeSet;
-use std::fmt::Write as _;
 
 use degremlin::ast::ToGremlin;
 
@@ -194,11 +193,11 @@ fn query_checks() -> Vec<&'static str> {
 /// lines, sorted.
 fn failures() -> (Vec<String>, usize) {
     let mut out = Vec::new();
-    let mut total = 0;
+    let mut total = 0_usize;
     let cases = feature_cases();
     for case in &cases {
         for check in query_checks() {
-            total += 1;
+            total = total.saturating_add(1);
             if let Some(problem) = run_check(check, &case.source) {
                 out.push(failure_line(
                     check,
@@ -217,7 +216,7 @@ fn failures() -> (Vec<String>, usize) {
         ("reject", "incorrect-traversals.txt"),
     ] {
         for line in grammar_lines(file) {
-            total += 1;
+            total = total.saturating_add(1);
             if let Some(problem) = run_check(check, &line) {
                 out.push(failure_line(
                     check,
@@ -303,7 +302,8 @@ fn conformance() {
              # Regenerate with: CONFORMANCE_BLESS=1 cargo test --test conformance\n",
         );
         for line in &failures {
-            let _ = writeln!(text, "{line}");
+            text.push_str(line);
+            text.push('\n');
         }
 
         std::fs::write(&known_path, text).expect("the known-failures file is writable");
