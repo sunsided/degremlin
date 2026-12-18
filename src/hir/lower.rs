@@ -44,12 +44,12 @@ struct Lowerer {
 }
 
 /// A main step with the modulators that belong to it.
-struct Unit<'a> {
+pub(crate) struct Unit<'a> {
     /// The step that processes traversers. A modulator without a step
     /// before it stands alone as its own main step.
-    main: &'a Step,
+    pub(crate) main: &'a Step,
     /// The modulators of the step, in source order.
-    modulators: Vec<&'a Step>,
+    pub(crate) modulators: Vec<&'a Step>,
 }
 
 impl Lowerer {
@@ -368,7 +368,7 @@ impl Lowerer {
 /// A modulator belongs to the step before it. `emit`, `until` and `times`
 /// may also come before the `repeat` they modify: they belong to the next
 /// `repeat` when no `repeat` comes before them.
-fn group<'a>(steps: &[&'a Step]) -> Vec<Unit<'a>> {
+pub(crate) fn group<'a>(steps: &[&'a Step]) -> Vec<Unit<'a>> {
     let mut units: Vec<Unit<'a>> = Vec::new();
     let mut deferred: Vec<&'a Step> = Vec::new();
     for (i, &step) in steps.iter().enumerate() {

@@ -80,6 +80,7 @@ unicode-ident = "1"
 default = ["hir"]
 hir = []
 builder = []
+engine = ["hir"]
 serde = ["dep:serde"]
 miette = ["dep:miette"]
 
@@ -100,6 +101,10 @@ name = "builder"
 required-features = ["builder"]
 
 [[test]]
+name = "engine"
+required-features = ["engine"]
+
+[[test]]
 name = "miette"
 required-features = ["miette"]
 
@@ -113,12 +118,17 @@ name = "builder"
 required-features = ["builder"]
 
 [[example]]
+name = "petgraph"
+required-features = ["engine", "builder"]
+
+[[example]]
 name = "analyze"
 required-features = ["hir"]
 
 [dev-dependencies]
 assert2 = "0.4"
 criterion = { version = "0.8.2", default-features = false }
+petgraph = "0.8.3"
 proptest = "1"
 serde_json = "1"
 
