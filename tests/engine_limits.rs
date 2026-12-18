@@ -12,13 +12,7 @@ fn error_kind(query: &str, options: &Options) -> Option<EngineErrorKind> {
 
 #[test]
 fn too_many_traversers_is_a_limit_error() {
-    let options = Options {
-        limits: Limits {
-            max_traversers: 3,
-            ..Limits::default()
-        },
-        ..Options::default()
-    };
+    let options = Options::default().with_limits(Limits::default().with_max_traversers(3));
     assert_eq!(
         error_kind("g.inject(1, 2, 3, 4)", &options),
         Some(EngineErrorKind::LimitExceeded)

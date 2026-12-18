@@ -161,13 +161,13 @@ fn load_modern() -> MemoryGraph {
 
 /// Returns the run options with `params` and small limits.
 fn options(params: Vec<(String, Object)>) -> Options {
-    Options {
-        params,
-        limits: Limits {
-            max_traversers: 100_000,
-            max_loops: 100,
-        },
-    }
+    let mut options = Options::default().with_limits(
+        Limits::default()
+            .with_max_traversers(100_000)
+            .with_max_loops(100),
+    );
+    options.params = params;
+    options
 }
 
 /// Runs one scenario.

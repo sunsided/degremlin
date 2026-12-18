@@ -11,6 +11,7 @@ use std::fmt;
 /// it. [`Object::compares_equal`] is the equality of the predicates `P.eq` and
 /// `P.within`, where numbers of different types are equal by value.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum Object {
     /// `null`.
     Null,

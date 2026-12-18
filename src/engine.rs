@@ -52,6 +52,7 @@ use crate::ast::Query;
 /// `concat` or `product` in a loop can still grow a value until memory runs out.
 /// Do not run queries from untrusted sources without a bound on the process.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Limits {
     /// The largest number of traversers that one step may produce.
     pub max_traversers: usize,
@@ -68,8 +69,25 @@ impl Default for Limits {
     }
 }
 
+impl Limits {
+    /// Sets the largest number of traversers that one step may produce.
+    #[must_use]
+    pub fn with_max_traversers(mut self, max_traversers: usize) -> Self {
+        self.max_traversers = max_traversers;
+        self
+    }
+
+    /// Sets the largest number of iterations of one `repeat` step.
+    #[must_use]
+    pub fn with_max_loops(mut self, max_loops: u32) -> Self {
+        self.max_loops = max_loops;
+        self
+    }
+}
+
 /// The options of one run: the values of the query parameters and the limits.
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct Options {
     /// The values of the variables of the query, such as `xx1`, by name.
     pub params: Vec<(String, Object)>,
@@ -84,10 +102,18 @@ impl Options {
         self.params.push((name.into(), value));
         self
     }
+
+    /// Sets the bounds on the work of the query.
+    #[must_use]
+    pub fn with_limits(mut self, limits: Limits) -> Self {
+        self.limits = limits;
+        self
+    }
 }
 
 /// What went wrong in a run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum EngineErrorKind {
     /// The query uses a step, an argument form or a value that the engine does not
     /// run.
