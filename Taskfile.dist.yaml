@@ -124,6 +124,7 @@ tasks:
     cmds:
       - task: lint:clippy
       - task: lint:table
+      - task: lint:builder
       - task: lint:separators
       - task: lint:readme
       - task: lint:typos
@@ -151,6 +152,16 @@ tasks:
     desc: Check that the step table matches the vendored Gremlin.g4
     cmds:
       - python3 scripts/gen_table.py tests/upstream/Gremlin.g4 | rustfmt --edition 2024 --emit stdout | diff - src/ast/steps/table.rs
+
+  lint:builder:
+    desc: Check that the generated builder methods match the step table
+    cmds:
+      - python3 scripts/gen_builder.py | rustfmt --edition 2024 --emit stdout | diff - src/builder/generated.rs
+
+  gen:builder:
+    desc: Regenerate the builder methods from the step table
+    cmds:
+      - python3 scripts/gen_builder.py | rustfmt --edition 2024 --emit stdout > src/builder/generated.rs
 
   lint:separators:
     desc: Fail on `// ----` style separator comments (split the file into modules instead)

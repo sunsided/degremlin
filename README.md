@@ -13,6 +13,7 @@
 <!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
 
 - [Quick start](#quick-start)
+  - [Query builder](#query-builder)
 - [Playground](#playground)
 - [Layers](#layers)
 - [Conformance](#conformance)
@@ -81,6 +82,31 @@ cargo run --example parse -- "g.V().out('knows')"    # print the lossless CST
 cargo run --example print -- "g.V( ).has( 'age' , gt(30) )"  # print canonical text
 ```
 
+### Query builder
+
+With the `builder` feature, write the traversal in Rust. `build()` prints it and parses the
+text, so the parser checks the arguments and selects each overload:
+
+```rust
+# #[cfg(feature = "builder")] {
+use degremlin::ast::ToGremlin;
+use degremlin::builder::{__, Gremlin, P, g};
+
+let traversal = g()
+    .v(())
+    .has(("age", P::gt(30)))
+    .out("created")
+    .where_(__::in_("created").count(()).is(P::gt(1)))
+    .values("name");
+assert_eq!(
+    traversal.to_gremlin(),
+    r#"g.V().has("age", P.gt(30)).out("created").where(__.in("created").count().is(P.gt(1))).values("name")"#
+);
+let query = traversal.build()?;
+# }
+# Ok::<(), degremlin::GremlinError>(())
+```
+
 ## Playground
 
 The [playground](https://sunsided.github.io/degremlin/) runs the parser in the browser. It
@@ -112,6 +138,8 @@ flowchart LR
   give a list of the valid overloads. Unknown steps get spelling suggestions.
 - **Printer** (`ast::ToGremlin`): prints any AST back as canonical Gremlin.
 - **Visitors** (`ast::Visit`, `ast::VisitMut`).
+- **Builder** (`builder::g`; feature `builder`): write traversals as Rust method calls. The
+  `Gremlin` trait has one method per step, generated from the same step table.
 - **HIR** (`analyze`, `hir::lower`; feature `hir`, on by default): modulators such as `by` and
   `as` folded into their step, the traverser type before and after each step, nested traversals
   typed from their parent step, and label resolution.
@@ -132,6 +160,7 @@ task test:conformance
 | Feature | Default | Description |
 |---|---|---|
 | `hir` | yes | The HIR and `analyze`. |
+| `builder` | no | The query builder: the `Gremlin` trait, `g()`, `__`, `P` and the enum constants. |
 | `serde` | no | `Serialize` for the AST, the HIR and the errors. |
 | `miette` | no | `miette::Diagnostic` for `GremlinError`. |
 

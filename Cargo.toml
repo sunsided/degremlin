@@ -79,6 +79,7 @@ unicode-ident = "1"
 [features]
 default = ["hir"]
 hir = []
+builder = []
 serde = ["dep:serde"]
 miette = ["dep:miette"]
 
@@ -93,6 +94,10 @@ required-features = ["hir"]
 [[test]]
 name = "serde"
 required-features = ["serde"]
+
+[[test]]
+name = "builder"
+required-features = ["builder"]
 
 [[test]]
 name = "miette"

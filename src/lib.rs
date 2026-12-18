@@ -44,6 +44,9 @@
 //! [rowan]: https://docs.rs/rowan
 
 pub mod ast;
+#[cfg(feature = "builder")]
+#[cfg_attr(docsrs, doc(cfg(feature = "builder")))]
+pub mod builder;
 pub mod error;
 #[cfg(feature = "hir")]
 #[cfg_attr(docsrs, doc(cfg(feature = "hir")))]
