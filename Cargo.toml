@@ -1,14 +1,14 @@
 [package]
 name = "degremlin"
-version = "0.1.0"
-edition = "2024"
-rust-version = "1.94"
-authors = ["Markus Mayer <widemeadows@gmail.com>"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
 description = "A Rust library for parsing and analyzing Gremlin (gremlin-lang) graph traversals."
 documentation = "https://docs.rs/degremlin"
 readme = "README.md"
-repository = "https://github.com/sunsided/degremlin"
-license = "EUPL-1.2 OR MIT OR Apache-2.0"
+repository.workspace = true
+license.workspace = true
 keywords = ["gremlin", "tinkerpop", "graph", "parser", "query"]
 categories = ["parser-implementations"]
 # The vendored Apache TinkerPop grammar and feature files are test-only.
@@ -25,6 +25,15 @@ members = [".", "bindings/wasm"]
 # bindings build through wasm-pack, see bindings/wasm/README.md.
 default-members = ["."]
 exclude = ["fuzz"]
+
+# The wasm bindings share the parser's version: the npm package follows each crates.io release.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+authors = ["Markus Mayer <widemeadows@gmail.com>"]
+repository = "https://github.com/sunsided/degremlin"
+license = "EUPL-1.2 OR MIT OR Apache-2.0"
 
 [dependencies]
 serde = { version = "1", optional = true, features = ["derive", "rc"] }

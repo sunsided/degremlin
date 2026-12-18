@@ -284,6 +284,15 @@ tasks:
       # Task ignores `dir` on a single command, so name the path from the root.
       - node --test bindings/wasm/tests/*.test.mjs
 
+  wasm:pack:
+    desc: Build, test and pack the npm package into bindings/wasm/dist/*.tgz
+    deps:
+      - wasm:test
+    dir: bindings/wasm
+    cmds:
+      - mkdir -p dist
+      - npm pack ./pkg --pack-destination dist
+
   wasm:site:
     desc: Assemble the browser playground for static hosting in bindings/wasm/site
     deps:
