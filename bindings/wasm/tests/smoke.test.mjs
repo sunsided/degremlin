@@ -1,10 +1,14 @@
-// Runs the built module in Node. Build it first with `node scripts/build.mjs`.
+// Tests the built npm package through its Node.js entry point. Build it first
+// with `node scripts/build.mjs`.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { analyze, cst, format, initSync, parse } from "../pkg/web/degremlin.js";
+import init, { analyze, cst, format, parse, version } from "../pkg/node.js";
 
-initSync({ module: readFileSync(new URL("../pkg/web/degremlin_bg.wasm", import.meta.url)) });
+test("the Node.js entry point works without init, and init() does nothing", async () => {
+  assert.match(version(), /^\d+\.\d+\.\d+/);
+  await init();
+  assert.equal(parse("g.V()").ok, true);
+});
 
 test("type errors are diagnostics of an ok result", () => {
   const result = analyze("g.V().outE('knows').out('likes')");

@@ -1,0 +1,36 @@
+{
+  "name": "@sunsided/degremlin",
+  "version": "0.0.0",
+  "description": "Gremlin (gremlin-lang) parser and static analyzer compiled to WebAssembly, for Node.js and browsers.",
+  "license": "EUPL-1.2 OR MIT OR Apache-2.0",
+  "homepage": "https://sunsided.github.io/degremlin/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sunsided/degremlin.git",
+    "directory": "bindings/wasm"
+  },
+  "keywords": ["gremlin", "tinkerpop", "graph", "parser", "wasm"],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./web/degremlin.d.ts",
+      "node": "./node.js",
+      "default": "./web/degremlin.js"
+    },
+    "./degremlin_bg.wasm": "./web/degremlin_bg.wasm",
+    "./package.json": "./package.json"
+  },
+  "types": "./web/degremlin.d.ts",
+  "files": [
+    "node.js",
+    "web/degremlin.js",
+    "web/degremlin.d.ts",
+    "web/degremlin_bg.wasm",
+    "web/degremlin_bg.wasm.d.ts",
+    "LICENSE-*"
+  ],
+  "sideEffects": ["./node.js"],
+  "engines": {
+    "node": ">=18"
+  }
+}

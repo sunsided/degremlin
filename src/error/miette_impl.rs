@@ -63,7 +63,10 @@ impl Diagnostic for GremlinError {
     }
 
     fn source_code(&self) -> Option<&dyn SourceCode> {
-        self.origin.as_deref().map(|o| o as &dyn SourceCode)
+        self.origin.as_deref().map(|origin| {
+            let code: &dyn SourceCode = origin;
+            code
+        })
     }
 
     /// Labels the main span with the error message, and each note that has

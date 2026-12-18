@@ -201,3 +201,9 @@ pub fn analyze(query: &Query) -> Result<hir::HirQuery<'_>> {
         None => Ok(hir),
     }
 }
+
+/// Doctests for the code examples in README.md (not part of the API). The
+/// examples call [`analyze`], so they need the `hir` feature.
+#[cfg(all(doctest, feature = "hir"))]
+#[doc = include_str!("../README.md")]
+mod readme_doctests {}

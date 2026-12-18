@@ -204,7 +204,7 @@ impl Diagnostic {
 fn utf16_offset(source: &str, offset: usize) -> usize {
     source
         .char_indices()
-        .take_while(|&(index, c)| index + c.len_utf8() <= offset)
+        .take_while(|&(index, c)| index.saturating_add(c.len_utf8()) <= offset)
         .map(|(_, c)| c.len_utf16())
         .sum()
 }
@@ -371,7 +371,7 @@ fn collect_steps(traversal: &HirTraversal<'_>, depth: usize, source: &str, steps
 
         let modulator_children = step.modulators.iter().flat_map(|m| &m.children);
         for child in step.children.iter().chain(modulator_children) {
-            collect_steps(child, depth + 1, source, steps);
+            collect_steps(child, depth.saturating_add(1), source, steps);
         }
     }
 }

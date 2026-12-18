@@ -1,14 +1,15 @@
 [package]
 name = "degremlin"
-version = "0.1.0"
-edition = "2024"
-rust-version = "1.94"
-authors = ["Markus Mayer <widemeadows@gmail.com>"]
-description = "A Rust library for parsing and analyzing Gremlin (gremlin-lang) graph traversals."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+description = "Parser and static analyzer for Gremlin (gremlin-lang) graph traversals"
+homepage = "https://sunsided.github.io/degremlin/"
 documentation = "https://docs.rs/degremlin"
 readme = "README.md"
-repository = "https://github.com/sunsided/degremlin"
-license = "EUPL-1.2 OR MIT OR Apache-2.0"
+repository.workspace = true
+license.workspace = true
 keywords = ["gremlin", "tinkerpop", "graph", "parser", "query"]
 categories = ["parser-implementations"]
 # The vendored Apache TinkerPop grammar and feature files are test-only.
@@ -26,6 +27,49 @@ members = [".", "bindings/wasm"]
 default-members = ["."]
 exclude = ["fuzz"]
 
+# The wasm bindings share the parser's version: the npm package follows each crates.io release.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+authors = ["Markus Mayer <widemeadows@gmail.com>"]
+repository = "https://github.com/sunsided/degremlin"
+license = "EUPL-1.2 OR MIT OR Apache-2.0"
+
+# The High-assurance profile: the parser reads untrusted input, so CI denies the
+# panic, indexing, cast and overflow paths that safe Rust still allows.
+[workspace.lints.rust]
+missing_docs = "warn"
+# Safe by default; no crate in the workspace needs unsafe.
+unsafe_code = "forbid"
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+mod_module_files = "deny"
+missing_docs_in_private_items = "warn"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+undocumented_unsafe_blocks = "warn"
+multiple_unsafe_ops_per_block = "warn"
+cognitive_complexity = "warn"
+unwrap_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+indexing_slicing = "deny"
+arithmetic_side_effects = "deny"
+as_conversions = "deny"
+let_underscore_must_use = "deny"
+unwrap_in_result = "deny"
+panic_in_result_fn = "deny"
+missing_assert_message = "deny"
+lossy_float_literal = "deny"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "allow"
+
 [dependencies]
 serde = { version = "1", optional = true, features = ["derive", "rc"] }
 miette = { version = "7", optional = true }
@@ -40,7 +84,7 @@ miette = ["dep:miette"]
 
 [package.metadata.docs.rs]
 all-features = true
-rustdoc-args = ["--cfg", "docsrs"]
+rustdoc-args = ["--cfg", "docsrs", "--html-in-header", "docs/mermaid.html"]
 
 [[test]]
 name = "hir"
@@ -54,22 +98,20 @@ required-features = ["serde"]
 name = "miette"
 required-features = ["miette"]
 
+[[bench]]
+name = "parse"
+harness = false
+required-features = ["hir"]
+
 [[example]]
 name = "analyze"
 required-features = ["hir"]
 
 [dev-dependencies]
 assert2 = "0.4"
+criterion = { version = "0.8.2", default-features = false }
 proptest = "1"
 serde_json = "1"
 
-[lints.rust]
-missing_docs = "warn"
-
-[lints.clippy]
-pedantic = { level = "warn", priority = -1 }
-missing_docs_in_private_items = "warn"
-mod_module_files = "deny"
-
-[lints.rustdoc]
-broken_intra_doc_links = "warn"
+[lints]
+workspace = true

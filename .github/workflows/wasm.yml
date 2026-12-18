@@ -1,0 +1,82 @@
+# The WebAssembly bindings and the npm package (docs in bindings/wasm/README.md).
+name: WASM
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  clippy:
+    name: clippy (wasm32-unknown-unknown)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master # zizmor: ignore[ref-version-mismatch]
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The library only: the dev-dependencies (proptest, criterion) do not target wasm.
+      - run: cargo clippy --target wasm32-unknown-unknown -p degremlin --all-features --locked -- -D warnings
+      - run: cargo clippy --target wasm32-unknown-unknown -p degremlin-wasm --locked -- -D warnings
+
+  package:
+    name: npm package (build, test, pack)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master # zizmor: ignore[ref-version-mismatch]
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: wasm-pack
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - name: Clippy (bindings, host)
+        run: cargo clippy -p degremlin-wasm --all-targets --locked -- -D warnings
+      - name: Rust unit tests (bindings)
+        run: cargo test -p degremlin-wasm --locked
+      - name: Build the npm package
+        working-directory: bindings/wasm
+        run: node scripts/build.mjs
+      - name: Test the npm package
+        working-directory: bindings/wasm
+        run: node --test tests/*.test.mjs
+      - name: Assemble the playground
+        working-directory: bindings/wasm
+        run: node scripts/site.mjs
+      - name: Pack the npm package
+        working-directory: bindings/wasm
+        run: |
+          mkdir -p dist
+          npm pack ./pkg --pack-destination dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package
+          path: bindings/wasm/dist/*.tgz
+          if-no-files-found: error

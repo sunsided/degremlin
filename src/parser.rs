@@ -116,9 +116,10 @@ impl<'a> Parser<'a> {
         let tokens = lexer::tokenize(input);
         let offsets = tokens
             .iter()
-            .scan(0, |offset, t| {
+            .scan(0_usize, |offset, t| {
                 let start = *offset;
-                *offset += t.len;
+                // The token lengths add up to the input length.
+                *offset = start.saturating_add(t.len);
                 Some(start)
             })
             .collect();
@@ -138,7 +139,7 @@ impl<'a> Parser<'a> {
     /// Returns the index of the first non-trivia token at or after `pos`.
     fn skip_trivia_from(&self, mut pos: usize) -> usize {
         while self.tokens.get(pos).is_some_and(|t| t.kind.is_trivia()) {
-            pos += 1;
+            pos = pos.saturating_add(1);
         }
 
         pos
@@ -149,7 +150,7 @@ impl<'a> Parser<'a> {
     pub(crate) fn nth(&self, n: usize) -> Option<SyntaxKind> {
         let mut pos = self.skip_trivia_from(self.pos);
         for _ in 0..n {
-            pos = self.skip_trivia_from(pos + 1);
+            pos = self.skip_trivia_from(pos.saturating_add(1));
         }
 
         self.tokens.get(pos).map(|t| t.kind)
@@ -186,9 +187,9 @@ impl<'a> Parser<'a> {
     /// this is the empty span at the end.
     pub(crate) fn current_span(&self) -> Span {
         let pos = self.skip_trivia_from(self.pos);
-        match self.tokens.get(pos) {
-            Some(t) => Span::new(self.offsets[pos], self.offsets[pos] + t.len),
-            None => Span::new(self.input.len(), self.input.len()),
+        match (self.tokens.get(pos), self.offsets.get(pos)) {
+            (Some(t), Some(&start)) => Span::new(start, start.saturating_add(t.len)),
+            _ => Span::new(self.input.len(), self.input.len()),
         }
     }
 
@@ -204,17 +205,22 @@ impl<'a> Parser<'a> {
     }
 
     /// Adds the token at `pos` to the tree and reports its lexical error.
+    /// Does nothing at the end of input.
     fn add_token(&mut self) {
-        let token = self.tokens[self.pos].clone();
-        let start = self.offsets[self.pos];
-        let span = Span::new(start, start + token.len);
+        let (Some(token), Some(&start)) = (
+            self.tokens.get(self.pos).cloned(),
+            self.offsets.get(self.pos),
+        ) else {
+            return;
+        };
+        let span = Span::new(start, start.saturating_add(token.len));
         self.builder
             .token(token.kind.into(), &self.input[span.start..span.end]);
         if let Some(kind) = token.error {
             self.push_error(GremlinError::new(kind, span));
         }
 
-        self.pos += 1;
+        self.pos = self.pos.saturating_add(1);
     }
 
     /// Adds the current non-trivia token, with the trivia before it, to the
@@ -278,7 +284,7 @@ impl<'a> Parser<'a> {
             return;
         }
 
-        if self.errors.len() + 1 == MAX_ERRORS {
+        if self.errors.len().saturating_add(1) == MAX_ERRORS {
             err.notes
                 .push(Note::info("too many errors; later errors are not reported"));
         }
@@ -337,7 +343,7 @@ impl<'a> Parser<'a> {
             return false;
         }
 
-        self.depth += 1;
+        self.depth = self.depth.saturating_add(1);
         true
     }
 

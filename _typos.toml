@@ -1,7 +1,15 @@
+# https://github.com/crate-ci/typos/blob/master/docs/reference.md
 [files]
-# Vendored upstream data is not ours to fix.
-extend-exclude = ["tests/upstream/"]
-
+extend-exclude = [
+  # Vendored upstream data is not ours to fix.
+  "tests/upstream/",
+  "*.lock",
+  "fuzz/corpus/**",
+  "fuzz/artifacts/**",
+  "**/proptest-regressions/**",
+  "LICENSES/**",
+  "LICENSE-*",
+]
 
 [default.extend-words]
 # A deliberate misspelling in the label-suggestion examples.

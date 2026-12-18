@@ -674,4 +674,3 @@ Feature: Step - V(), out(), in(), both(), inE(), outE(), bothE()
     Then the result should be unordered
       | result |
       | marko |
-

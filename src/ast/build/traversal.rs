@@ -26,7 +26,7 @@ pub(super) fn statement(query: &cst::Query) -> Result<Statement, GremlinError> {
             .ok_or_else(|| invalid("expected a query", span))?;
         let segs = segments(&chain);
         let (kind, used) = root(&segs, span)?;
-        (kind, segs[used..].to_vec())
+        (kind, segs.get(used..).unwrap_or_default().to_vec())
     };
     let to_string_calls = to_string_calls(&rest)?;
 
@@ -73,29 +73,37 @@ fn to_string_calls(rest: &[Seg]) -> Result<u32, GremlinError> {
 /// Converts a query that starts with `g`. Returns the statement kind and
 /// how many segments it used; the caller checks the rest.
 fn root(segs: &[Seg], span: Span) -> Result<(StatementKind, usize), GremlinError> {
-    let Some(first) = segs.first().filter(|s| s.is_name("g")) else {
+    let Some((first, after_g)) = segs.split_first().filter(|(g, _)| g.is_name("g")) else {
         let at = segs.first().map_or(span, |s| s.span);
         return Err(invalid(
             "a query must start with the traversal source `g`",
             at,
         ));
     };
-    let (methods, mut used) = source_methods(&segs[1..])?;
-    used += 1;
+    let (methods, method_count) = source_methods(after_g)?;
+    let last_source_seg = after_g
+        .get(..method_count)
+        .and_then(<[Seg]>::last)
+        .unwrap_or(first);
     let source = TraversalSource {
         methods,
-        span: first.span.cover(segs[used - 1].span),
+        span: first.span.cover(last_source_seg.span),
     };
+    // `used` counts `g` and its source methods; it is at most `segs.len()`.
+    let used = method_count.saturating_add(1);
     let Some(next) = segs.get(used) else {
         return Ok((StatementKind::Source(source), used));
     };
 
     if next.is_empty_call("tx") {
-        let action = tx_action(segs.get(used + 1), next.span)?;
-        return Ok((StatementKind::Transaction { source, action }, used + 2));
+        let action = tx_action(segs.get(used.saturating_add(1)), next.span)?;
+        return Ok((
+            StatementKind::Transaction { source, action },
+            used.saturating_add(2),
+        ));
     }
 
-    let (traversal, used) = root_traversal(source, segs, used)?;
+    let (traversal, used) = root_traversal(source, next, segs, used)?;
     Ok((StatementKind::Traversal(traversal), used))
 }
 
@@ -131,28 +139,29 @@ fn tx_action(seg: Option<&Seg>, tx_span: Span) -> Result<TxAction, GremlinError>
     })
 }
 
-/// Converts the spawn method at `segs[start]`, the steps after it and the
-/// terminal method. Stops before a `toString()` call. Returns the traversal
-/// and the index of the first unused segment.
+/// Converts the spawn method `spawn_seg` at index `start` of `segs`, the
+/// steps after it and the terminal method. Stops before a `toString()` call.
+/// Returns the traversal and the index of the first unused segment.
 fn root_traversal(
     source: TraversalSource,
+    spawn_seg: &Seg,
     segs: &[Seg],
     start: usize,
 ) -> Result<(RootTraversal, usize), GremlinError> {
-    let spawn_seg = &segs[start];
     let spawn = match steps::find(SPAWN_METHODS, &spawn_seg.name) {
         Some(method) if spawn_seg.args.is_some() => call::step(method, spawn_seg)?,
         _ => return Err(unknown_spawn(spawn_seg)),
     };
     let mut steps_out = Vec::new();
     let mut terminal = None;
-    let mut used = start + 1;
+    // `used` indexes `segs` and stays at most `segs.len()`.
+    let mut used = start.saturating_add(1);
     while let Some(seg) = segs.get(used) {
         if seg.is_empty_call("toString") {
             break;
         }
 
-        used += 1;
+        used = used.saturating_add(1);
         if let Some(method) = steps::find(TERMINAL_METHODS, &seg.name) {
             terminal = Some(call::step(method, seg)?);
             break;
@@ -161,7 +170,10 @@ fn root_traversal(
         steps_out.push(chained_step(seg)?);
     }
 
-    let end = segs[used - 1].span;
+    let end = used
+        .checked_sub(1)
+        .and_then(|i| segs.get(i))
+        .map_or(spawn_seg.span, |s| s.span);
     let full_span = source.span.cover(end);
 
     Ok((

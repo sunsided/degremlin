@@ -24,10 +24,13 @@
 //! `CONFORMANCE_BLESS=1 cargo test --test conformance`.
 
 use std::collections::BTreeSet;
-use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
 
 use degremlin::ast::ToGremlin;
+
+#[path = "support/corpus.rs"]
+mod corpus;
+
+use corpus::{docstrings, feature_files, upstream_dir};
 
 /// One query of the corpus.
 struct Case {
@@ -37,11 +40,6 @@ struct Case {
     source: String,
     /// Where the query comes from, for messages.
     origin: String,
-}
-
-/// Returns the directory of the vendored upstream data.
-fn upstream_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/upstream")
 }
 
 /// Returns the 64-bit FNV-1a hash of `text` as 16 hex digits. The hash is
@@ -54,50 +52,6 @@ fn stable_id(text: &str) -> String {
     }
 
     format!("{hash:016x}")
-}
-
-/// Returns every `.feature` file under `dir`, sorted.
-fn feature_files(dir: &Path) -> Vec<PathBuf> {
-    let mut files = Vec::new();
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        for entry in std::fs::read_dir(&dir).expect("the features directory is readable") {
-            let path = entry.expect("the directory entry is readable").path();
-            if path.is_dir() {
-                stack.push(path);
-            } else if path.extension().is_some_and(|e| e == "feature") {
-                files.push(path);
-            }
-        }
-    }
-
-    files.sort();
-    files
-}
-
-/// Returns the docstrings that follow a `the traversal of` or `the graph
-/// initializer of` step in `text`.
-fn docstrings(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut lines = text.lines();
-    while let Some(line) = lines.next() {
-        let line = line.trim();
-        if !(line.ends_with("the traversal of") || line.ends_with("the graph initializer of")) {
-            continue;
-        }
-
-        if lines.next().map(str::trim) != Some("\"\"\"") {
-            continue;
-        }
-
-        let body: Vec<&str> = lines
-            .by_ref()
-            .take_while(|l| l.trim() != "\"\"\"")
-            .collect();
-        out.push(body.join("\n"));
-    }
-
-    out
 }
 
 /// Loads the unique queries of the feature files, in file order.
@@ -239,11 +193,11 @@ fn query_checks() -> Vec<&'static str> {
 /// lines, sorted.
 fn failures() -> (Vec<String>, usize) {
     let mut out = Vec::new();
-    let mut total = 0;
+    let mut total = 0_usize;
     let cases = feature_cases();
     for case in &cases {
         for check in query_checks() {
-            total += 1;
+            total = total.saturating_add(1);
             if let Some(problem) = run_check(check, &case.source) {
                 out.push(failure_line(
                     check,
@@ -262,7 +216,7 @@ fn failures() -> (Vec<String>, usize) {
         ("reject", "incorrect-traversals.txt"),
     ] {
         for line in grammar_lines(file) {
-            total += 1;
+            total = total.saturating_add(1);
             if let Some(problem) = run_check(check, &line) {
                 out.push(failure_line(
                     check,
@@ -348,7 +302,8 @@ fn conformance() {
              # Regenerate with: CONFORMANCE_BLESS=1 cargo test --test conformance\n",
         );
         for line in &failures {
-            let _ = writeln!(text, "{line}");
+            text.push_str(line);
+            text.push('\n');
         }
 
         std::fs::write(&known_path, text).expect("the known-failures file is writable");

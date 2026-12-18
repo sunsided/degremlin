@@ -69,4 +69,3 @@ Feature: Step - constant()
       | josh |
       | inhuman |
       | peter |
-

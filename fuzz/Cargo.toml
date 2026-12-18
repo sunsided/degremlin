@@ -50,3 +50,20 @@ path = "fuzz_targets/fuzz_parse_roundtrip.rs"
 test = false
 doc = false
 bench = false
+
+# A separate workspace cannot inherit the root lint table, so this copies its base profile.
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+mod_module_files = "deny"
+missing_docs_in_private_items = "warn"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+cognitive_complexity = "warn"
+
+[lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "allow"

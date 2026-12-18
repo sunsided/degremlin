@@ -1316,7 +1316,7 @@ Feature: Step - mergeV()
     Then the result should have a count of 2
     And the graph should return 1 for count of "g.V()"
     And the graph should return 1 for count of "g.V().has(\"person\",\"name\",\"alice\").has(\"matched\",\"Y\")"
-    
+
   Scenario: g_injectXlabel_person_name_alice_x4X_mergeV_optionXonMatch_projectXmatchCountX_byXV_hasXname_aliceX_coalesceXvaluesXmatchCountX_mathX_plus_1X_constantX1XXXX
     Given the empty graph
     And the traversal of

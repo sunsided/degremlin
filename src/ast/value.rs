@@ -147,7 +147,12 @@ impl Number {
             }
         };
 
-        Some(if negative { -value } else { value })
+        // The digits parse as a non-negative value, so only `i128::MIN` cannot be negated back.
+        if negative {
+            value.checked_neg()
+        } else {
+            Some(value)
+        }
     }
 }
 

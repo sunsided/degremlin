@@ -54,18 +54,18 @@ impl Span {
     /// Columns count characters, not bytes.
     #[must_use]
     pub fn line_col(&self, source: &str) -> (usize, usize) {
-        let mut line = 1;
-        let mut col = 1;
+        let mut line = 1_usize;
+        let mut col = 1_usize;
         for (i, ch) in source.char_indices() {
             if i >= self.start {
                 break;
             }
 
             if ch == '\n' {
-                line += 1;
+                line = line.saturating_add(1);
                 col = 1;
             } else {
-                col += 1;
+                col = col.saturating_add(1);
             }
         }
 
@@ -82,11 +82,11 @@ impl Span {
         let line_start = source
             .get(..start)
             .and_then(|s| s.rfind('\n'))
-            .map_or(0, |i| i + 1);
+            .map_or(0, |i| i.saturating_add(1));
         let line_end = source
             .get(start..)
             .and_then(|s| s.find('\n'))
-            .map_or(source.len(), |i| start + i);
+            .map_or(source.len(), |i| start.saturating_add(i));
         let line = source.get(line_start..line_end).unwrap_or_default();
         let col_start = source
             .get(line_start..start)
@@ -94,7 +94,8 @@ impl Span {
             .chars()
             .count();
         let end = floor_char_boundary(source, self.end.clamp(start, line_end));
-        let col_end = col_start + source.get(start..end).unwrap_or_default().chars().count();
+        let col_end =
+            col_start.saturating_add(source.get(start..end).unwrap_or_default().chars().count());
 
         (line.trim_end_matches('\r').to_string(), col_start, col_end)
     }
@@ -107,10 +108,12 @@ impl fmt::Display for Span {
 }
 
 /// Returns the largest char boundary of `source` at or before `index`.
+///
+/// Offset 0 is always a boundary, so the loop ends.
 fn floor_char_boundary(source: &str, index: usize) -> usize {
     let mut index = index.min(source.len());
     while !source.is_char_boundary(index) {
-        index -= 1;
+        index = index.saturating_sub(1);
     }
 
     index
@@ -307,7 +310,7 @@ fn write_expected(f: &mut fmt::Formatter<'_>, expected: &[Expected]) -> fmt::Res
     for (i, item) in expected.iter().enumerate() {
         let sep = match i {
             0 => ", expected ",
-            _ if i + 1 == expected.len() => " or ",
+            _ if Some(i) == expected.len().checked_sub(1) => " or ",
             _ => ", ",
         };
         write!(f, "{sep}{item}")?;

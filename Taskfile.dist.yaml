@@ -1,26 +1,44 @@
+# https://taskfile.dev
+# Keep `ci` in sync with .github/workflows/ci.yml: same checks, same flags.
 version: "3"
+
+includes:
+  fuzz:
+    taskfile: fuzz/Taskfile.dist.yaml
+    dir: fuzz
+    optional: true
 
 vars:
   CARGO: cargo
-  FUZZ_CARGO: cargo +nightly
+  # Prefer cargo-nextest when installed; fall back to cargo test.
+  NEXTEST:
+    sh: cargo nextest --version >/dev/null 2>&1 && echo yes || echo no
+  # Branching model checked by lint:branch: github (main + feature/) or gitflow.
+  BRANCH_FLOW: github
+
+env:
+  # Newer nextest fails when a crate has no tests; warn instead (ignored by older versions).
+  NEXTEST_NO_TESTS: warn
 
 tasks:
   default:
     desc: List available tasks
     cmds:
-      - task --list-all
+      - task --list --sort=none
+    silent: true
 
   fmt:
-    desc: Apply Rust formatting
+    desc: Format all Rust sources
     aliases:
       - fmt:fix
     cmds:
-      - "{{.CARGO}} fmt"
+      - "{{.CARGO}} fmt --all"
+      - task: fuzz:fmt
 
   fmt:check:
-    desc: Check Rust formatting
+    desc: Check formatting without modifying files
     cmds:
-      - "{{.CARGO}} fmt -- --check"
+      - "{{.CARGO}} fmt --all --check"
 
   check:
     desc: Check the crate with default features
@@ -37,35 +55,39 @@ tasks:
     cmds:
       - "{{.CARGO}} check --no-default-features"
 
-  lint:table:
-    desc: Check that the step table matches the vendored Gremlin.g4
-    cmds:
-      - python3 scripts/gen_table.py tests/upstream/Gremlin.g4 | rustfmt --edition 2024 --emit stdout | diff - src/ast/steps/table.rs
-
-  lint:
-    desc: Check clippy lints for all targets and features
-    aliases:
-      - lint:check
-    cmds:
-      - "{{.CARGO}} clippy --all-features --all-targets -- -D warnings"
-
-  lint:fix:
-    desc: Apply clippy fixes for all targets and features
-    aliases:
-      - clippy
-    cmds:
-      - "{{.CARGO}} clippy --fix --allow-dirty --all-features --all-targets"
-      - task: fmt
-
   build:
-    desc: Build the crate with default features
+    desc: Build all targets in the workspace (benches included), then the fuzz targets
     cmds:
-      - "{{.CARGO}} build"
+      - "{{.CARGO}} build --workspace --all-targets --all-features {{.CLI_ARGS}}"
+      - task: fuzz:build
+
+  test:
+    desc: Run tests (nextest if installed, cargo test otherwise), then doctests
+    cmds:
+      - cmd: "{{.CARGO}} nextest run --workspace --all-features {{.CLI_ARGS}}"
+        if: '[ "{{.NEXTEST}}" = "yes" ]'
+      - cmd: "{{.CARGO}} test --workspace --all-targets --all-features {{.CLI_ARGS}}"
+        if: '[ "{{.NEXTEST}}" = "no" ]'
+      - task: test:doc
+
+  test:doc:
+    desc: Run doctests (nextest does not run them)
+    aliases:
+      - test:docs
+    cmds:
+      - "{{.CARGO}} test --workspace --all-features --doc"
+
+  test:prop:
+    desc: Run property tests with a high case count (PROPTEST_CASES, default 10000)
+    env:
+      PROPTEST_CASES: '{{.PROPTEST_CASES | default "10000"}}'
+    cmds:
+      # A nested `task` process inherits env; `task: test` would not.
+      - task test
 
   test:all-features:
     desc: Test the crate with all features
     aliases:
-      - test
       - test:all
     cmds:
       - "{{.CARGO}} test --all-features"
@@ -78,10 +100,11 @@ tasks:
       - "{{.CARGO}} test"
 
   test:no-features:
-    desc: Test the crate without default features
+    desc: Clippy and tests of the crate without default features
     aliases:
       - test:no-default-features
     cmds:
+      - "{{.CARGO}} clippy --all-targets --no-default-features -- -D warnings"
       - "{{.CARGO}} test --no-default-features"
 
   test:conformance:
@@ -96,50 +119,144 @@ tasks:
     cmds:
       - "{{.CARGO}} test --test conformance"
 
+  lint:
+    desc: Run all linters
+    cmds:
+      - task: lint:clippy
+      - task: lint:table
+      - task: lint:separators
+      - task: lint:readme
+      - task: lint:typos
+      - task: lint:mermaid
+      - task: lint:review
+      - task: lint:actions
+
+  lint:clippy:
+    desc: Clippy (pedantic, warnings as errors)
+    aliases:
+      - lint:check
+    cmds:
+      - "{{.CARGO}} clippy --workspace --all-targets --all-features -- -D warnings"
+
+  lint:fix:
+    desc: Auto-fix clippy findings and typos, then format (review the diff)
+    aliases:
+      - clippy
+    cmds:
+      - "{{.CARGO}} clippy --workspace --all-targets --all-features --fix --allow-dirty --allow-staged"
+      - typos --write-changes
+      - task: fmt
+
+  lint:table:
+    desc: Check that the step table matches the vendored Gremlin.g4
+    cmds:
+      - python3 scripts/gen_table.py tests/upstream/Gremlin.g4 | rustfmt --edition 2024 --emit stdout | diff - src/ast/steps/table.rs
+
+  lint:separators:
+    desc: Fail on `// ----` style separator comments (split the file into modules instead)
+    cmds:
+      - "! grep -rnE --include='*.rs' --exclude-dir=target --exclude-dir=.git '^[[:space:]]*//+[[:space:]]*[-=*#~_/]{4,}' ."
+
+  lint:readme:
+    desc: Fail on relative links or images in README files (crates.io needs absolute URLs)
+    cmds:
+      # `if` instead of `! a | b`: Task's shell does not negate pipelines like bash does.
+      - |
+        # docs/review/README.md is a GitHub-only index with generated relative links.
+        if grep -rnoE --include='README.md' --exclude-dir=target --exclude-dir=.git --exclude-dir=review --exclude-dir=node_modules --exclude-dir=pkg '(\]\(|src=")[^)"]*' . \
+          | grep -vE ':(\]\(|src=")(https?://|#|mailto:)'; then
+          echo "use absolute URLs for these links (docs/readme.md)"
+          exit 1
+        fi
+
+  lint:typos:
+    desc: Spell-check code and docs
+    preconditions:
+      - sh: command -v typos
+        msg: "typos not found - cargo install --locked typos-cli"
+    cmds:
+      - typos
+
+  lint:mermaid:
+    desc: Render every mermaid diagram (Markdown and doc comments) to catch broken ones
+    cmds:
+      # Set MMDC to override the mermaid-cli command.
+      - python3 scripts/lint-mermaid.py
+
+  lint:review:
+    desc: Check that docs/review/ index and generated Copilot instructions are current
+    cmds:
+      - python3 scripts/review-index.py --check
+
+  review:index:
+    desc: Regenerate docs/review/README.md and .github/instructions/ from the review topics
+    cmds:
+      - python3 scripts/review-index.py
+
+  lint:branch:
+    desc: Check the branch name against the branching model (BRANCH=..., default current)
+    cmds:
+      - sh scripts/check-branch.sh "{{.BRANCH}}" "{{.BRANCH_FLOW}}"
+
+  lint:actions:
+    desc: Lint GitHub Actions workflows (actionlint + zizmor)
+    preconditions:
+      - sh: command -v uvx
+        msg: "uvx not found - https://docs.astral.sh/uv/getting-started/installation/"
+    cmds:
+      # Run through uvx, not a local install: the snap build cannot read repos outside $HOME.
+      - uvx --from actionlint-py actionlint
+      - uvx zizmor .github/
+
   doc:
-    desc: Build the documentation, private items included
+    desc: Build docs including private items, warnings as errors (mermaid diagrams rendered)
+    aliases:
+      - docs
     env:
-      RUSTDOCFLAGS: -D warnings
+      RUSTDOCFLAGS: -D warnings --html-in-header {{.ROOT_DIR}}/docs/mermaid.html
     cmds:
-      - "{{.CARGO}} doc --no-deps --all-features --document-private-items"
+      - "{{.CARGO}} doc --workspace --all-features --no-deps --document-private-items"
 
-  fuzz:
-    desc: List the fuzz targets
+  deny:
+    desc: Check advisories, licenses, bans and sources
+    preconditions:
+      - sh: cargo deny --version
+        msg: "cargo-deny not found - cargo install --locked cargo-deny"
     cmds:
-      - "{{.FUZZ_CARGO}} fuzz list"
+      - "{{.CARGO}} deny --all-features check"
 
-  fuzz:build:
-    desc: Build the fuzz targets
+  msrv:
+    desc: Check every crate on its declared rust-version
+    preconditions:
+      - sh: cargo hack --version
+        msg: "cargo-hack not found - cargo install --locked cargo-hack"
     cmds:
-      - "{{.FUZZ_CARGO}} fuzz build"
+      - "{{.CARGO}} hack check --rust-version --workspace --all-targets --ignore-private"
 
-  fuzz:cst:
-    desc: Run the CST fuzz target
+  semver:
+    desc: Check published library crates for semver violations
+    preconditions:
+      - sh: cargo semver-checks --version
+        msg: "cargo-semver-checks not found - cargo install --locked cargo-semver-checks"
     cmds:
-      - "{{.FUZZ_CARGO}} fuzz run fuzz_parse_cst"
+      - "{{.CARGO}} semver-checks --workspace"
 
-  fuzz:ast:
-    desc: Run the AST fuzz target
+  coverage:
+    desc: Coverage report (lcov.info, gitignored; HTML with -- --html)
+    preconditions:
+      - sh: cargo llvm-cov --version
+        msg: "cargo-llvm-cov not found - cargo install --locked cargo-llvm-cov"
     cmds:
-      - "{{.FUZZ_CARGO}} fuzz run fuzz_parse_ast"
+      - cmd: "{{.CARGO}} llvm-cov nextest --workspace --all-features --lcov --output-path lcov.info {{.CLI_ARGS}}"
+        if: '[ "{{.NEXTEST}}" = "yes" ]'
+      - cmd: "{{.CARGO}} llvm-cov --workspace --all-features --lcov --output-path lcov.info {{.CLI_ARGS}}"
+        if: '[ "{{.NEXTEST}}" = "no" ]'
 
-  fuzz:hir:
-    desc: Run the HIR fuzz target
+  bench:
+    desc: "Run benchmarks (criterion flags after --: task bench -- --quick)"
     cmds:
-      - "{{.FUZZ_CARGO}} fuzz run fuzz_parse_hir"
-
-  fuzz:roundtrip:
-    desc: Run the round-trip fuzz target (parse, print, parse gives the same AST)
-    cmds:
-      - "{{.FUZZ_CARGO}} fuzz run fuzz_parse_roundtrip"
-
-  fuzz:smoke:
-    desc: Run all fuzz targets briefly
-    cmds:
-      - "{{.FUZZ_CARGO}} fuzz run fuzz_parse_cst -- -runs=256"
-      - "{{.FUZZ_CARGO}} fuzz run fuzz_parse_ast -- -runs=256"
-      - "{{.FUZZ_CARGO}} fuzz run fuzz_parse_hir -- -runs=256"
-      - "{{.FUZZ_CARGO}} fuzz run fuzz_parse_roundtrip -- -runs=256"
+      # --bench '*': only [[bench]] targets (--benches would include lib harnesses that reject criterion flags).
+      - "{{.CARGO}} bench --workspace --bench '*' -- {{.CLI_ARGS}}"
 
   verify:
     desc: Run formatting checks, static checks, clippy, and the test matrix
@@ -147,7 +264,7 @@ tasks:
       - fmt:check
       - check:all-features
       - check:no-features
-      - lint:check
+      - lint:clippy
       - test:all-features
       - test:no-features
 
@@ -167,6 +284,15 @@ tasks:
       # Task ignores `dir` on a single command, so name the path from the root.
       - node --test bindings/wasm/tests/*.test.mjs
 
+  wasm:pack:
+    desc: Build, test and pack the npm package into bindings/wasm/dist/*.tgz
+    deps:
+      - wasm:test
+    dir: bindings/wasm
+    cmds:
+      - mkdir -p dist
+      - npm pack ./pkg --pack-destination dist
+
   wasm:site:
     desc: Assemble the browser playground for static hosting in bindings/wasm/site
     deps:
@@ -182,7 +308,23 @@ tasks:
     cmds:
       - python3 -m http.server --directory bindings/wasm/site 8000
 
+  ci:
+    desc: Run the CI checks locally (mirrors .github/workflows/ci.yml)
+    cmds:
+      - task: lint:branch
+      - task: fmt:check
+      - task: lint
+      - task: doc
+      - task: test
+      - task: test:no-features
+      - task: deny
+      - task: msrv
+      - task: fuzz:build
+      - task: fuzz:lint
+
   clean:
-    desc: Remove Cargo build artifacts
+    desc: Remove build output, including fuzz builds (keeps fuzz corpora and crash artifacts)
     cmds:
       - "{{.CARGO}} clean"
+      - task: fuzz:clean
+      - rm -f lcov.info

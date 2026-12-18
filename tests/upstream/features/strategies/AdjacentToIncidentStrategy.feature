@@ -76,5 +76,3 @@ Feature: Step - AdjacentToIncidentStrategy
       | v[marko] |
       | v[josh] |
       | v[peter]  |
-
-
