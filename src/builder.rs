@@ -47,7 +47,12 @@
 //! traversal and parses the text. The parser selects the overload and reports wrong
 //! arguments, as it does for a query that a person writes. The result is equal to the
 //! result of [`crate::parse`] on [`ToGremlin::to_gremlin`].
+//!
+//! Variables, class names and strategy option keys print as they are. `build()` first
+//! checks that each of them is one Gremlin token, so such a text cannot add steps to
+//! the query. Text from [`ToGremlin::to_gremlin`] without `build()` is not checked.
 
+mod check;
 mod generated;
 mod value;
 
@@ -135,8 +140,11 @@ impl GraphTraversalSource {
     ///
     /// # Errors
     ///
-    /// Returns the parse error if a source method has wrong arguments.
+    /// Returns an error if a raw text is not one Gremlin token (see
+    /// [`GraphTraversal::build`]), or the parse error if a source method has wrong
+    /// arguments.
     pub fn build(&self) -> crate::Result<Query> {
+        check::check_steps(&self.methods)?;
         parse_built(&self.to_gremlin())
     }
 }
@@ -174,12 +182,19 @@ impl GraphTraversal {
     /// The parser checks the arguments of each method and selects its overload, so
     /// the result is equal to `parse(&self.to_gremlin())`.
     ///
+    /// Before it parses, it checks that each text that prints as it is (a variable, a
+    /// class or strategy name, an option key, a method name or a number) is exactly
+    /// one Gremlin token. So a variable such as `a).drop().V(b` cannot change the
+    /// query. [`ToGremlin::to_gremlin`] alone does not do this check.
+    ///
     /// # Errors
     ///
+    /// Returns [`crate::ErrorKind::InvalidTraversal`] if a raw text is not one token.
     /// Returns the parse error if a method has wrong arguments, or if a step follows a
-    /// terminal method. The error spans point into the text of
+    /// terminal method. The spans of a parse error point into the text of
     /// [`ToGremlin::to_gremlin`].
     pub fn build(&self) -> crate::Result<Query> {
+        check::check_steps(&self.chain)?;
         parse_built(&self.to_gremlin())
     }
 }

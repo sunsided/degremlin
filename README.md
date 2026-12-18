@@ -88,7 +88,6 @@ With the `builder` feature, write the traversal in Rust. `build()` prints it and
 text, so the parser checks the arguments and selects each overload:
 
 ```rust
-# #[cfg(feature = "builder")] {
 use degremlin::ast::ToGremlin;
 use degremlin::builder::{__, Gremlin, P, g};
 
@@ -102,9 +101,8 @@ assert_eq!(
     traversal.to_gremlin(),
     r#"g.V().has("age", P.gt(30)).out("created").where(__.in("created").count().is(P.gt(1))).values("name")"#
 );
-let query = traversal.build()?;
-# }
-# Ok::<(), degremlin::GremlinError>(())
+let query = traversal.build().expect("the traversal is valid Gremlin");
+assert_eq!(query.statements.len(), 1);
 ```
 
 ## Playground

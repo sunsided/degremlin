@@ -60,7 +60,8 @@ fn float(x: impl Debug, nan: bool, infinite: bool, negative: bool, suffix: char)
 /// | `i16` | short | `1s` |
 /// | `i32`, `u8`, `u16` | int | `1` |
 /// | `i64`, `u32` | long | `1L` |
-/// | `i128`, `u64`, `u128`, `usize` | `BigInteger` | `1n` |
+/// | `u64`, `usize` | long, or `BigInteger` above `i64::MAX` | `1L` |
+/// | `i128`, `u128` | `BigInteger` | `1n` |
 /// | `f32` | float | `1.5f` |
 /// | `f64` | double | `1.5d` |
 ///
@@ -132,10 +133,25 @@ integer_values! {
     i64 => "L",
     u32 => "L",
     i128 => "n",
-    u64 => "n",
     u128 => "n",
-    usize => "n",
 }
+
+/// Implements [`IntoValue`] for unsigned types that print as a long (`L`) if the value
+/// fits in an `i64`, and as a `BigInteger` (`n`) if it does not.
+macro_rules! unsigned_values {
+    ($($ty:ty),* $(,)?) => {
+        $(
+            impl IntoValue for $ty {
+                fn into_value(self) -> Value {
+                    let suffix = if i64::try_from(self).is_ok() { "L" } else { "n" };
+                    number(format!("{self}{suffix}"), NumberKind::Integer)
+                }
+            }
+        )*
+    };
+}
+
+unsigned_values!(u64, usize);
 
 impl IntoValue for f32 {
     fn into_value(self) -> Value {

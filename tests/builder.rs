@@ -66,7 +66,7 @@ fn numbers_keep_their_rust_type() {
     ));
     built(
         &t,
-        "g.inject(1b, 2s, 3, 4L, 5n, 1.5f, 1.0d, -0.25d, 1e300d)",
+        "g.inject(1b, 2s, 3, 4L, 5L, 1.5f, 1.0d, -0.25d, 1e300d)",
     );
     let t = g().inject((f64::NAN, f64::INFINITY, f64::NEG_INFINITY, i64::MIN));
     built(
@@ -196,4 +196,56 @@ fn built_query_equals_parsed_text() {
     let parsed = degremlin::parse(&t.to_gremlin()).expect("the text parses");
     assert_eq!(built.to_gremlin(), parsed.to_gremlin());
     assert_eq!(built.statements[0].kind, parsed.statements[0].kind);
+}
+
+#[test]
+fn raw_texts_cannot_inject_steps() {
+    use degremlin::ErrorKind;
+
+    let cases = [
+        g().v(var("a).drop().V(b")),
+        g().v(()).where_(__::out(var("x).drop().out(y"))),
+        g().with_strategies(StrategyBuilder::new("X(a: 1)).drop().V("))
+            .v(()),
+        g().with_strategies(StrategyBuilder::new("SubgraphStrategy").option("a: 1).drop(", 1))
+            .v(()),
+        g().v(class("ReadOnly).drop(")),
+    ];
+    for traversal in cases {
+        let err = traversal.build().unwrap_err();
+        assert!(
+            matches!(err.kind, ErrorKind::InvalidTraversal { .. }),
+            "{traversal}: {err}"
+        );
+    }
+}
+
+#[test]
+fn empty_collections_and_geo_predicates() {
+    let t = g().inject((
+        Vec::<i32>::new(),
+        std::collections::BTreeSet::<i32>::new(),
+        BTreeMap::<&str, i32>::new(),
+    ));
+    built(&t, "g.inject([], {}, [:])");
+    let t = g().v(()).values(args(Vec::<&str>::new()));
+    built(&t, "g.V().values()");
+    let point = degremlin::parse("g.inject(Geometry(\"POINT (1 2)\"))").expect("geometry parses");
+    let StatementKind::Traversal(root) = &point.statements[0].kind else {
+        panic!("the query is a traversal");
+    };
+    let geometry = root.start.args[0].clone();
+    let t = g()
+        .v(())
+        .has(("location", degremlin::builder::GeoP::geo_within(geometry)));
+    built(
+        &t,
+        "g.V().has(\"location\", GeoP.geoWithin(Geometry(\"POINT (1 2)\")))",
+    );
+}
+
+#[test]
+fn unsigned_integers_print_as_long_when_they_fit() {
+    let t = g().v(()).limit(10_usize).range((0_u64, u64::MAX));
+    built(&t, "g.V().limit(10L).range(0L, 18446744073709551615n)");
 }
