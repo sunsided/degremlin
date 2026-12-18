@@ -57,8 +57,8 @@ struct Scenario {
     traversal: String,
     /// True for `When iterated next`.
     next: bool,
-    /// The expectation.
-    then: Then,
+    /// The expectations, in the order of the feature file.
+    then: Vec<Then>,
     /// The `the graph should return N for count of "…"` checks.
     counts: Vec<(usize, String)>,
 }
@@ -207,9 +207,9 @@ fn run_checked(scenario: &Scenario, graph: &mut MemoryGraph) -> Result<(), Strin
 
     let query = degremlin::parse(&scenario.traversal).map_err(|e| format!("parse: {e}"))?;
     let result = run_mut_with(graph, &query, &options(params.clone()));
-    if matches!(scenario.then, Then::Error) {
+    if scenario.then.iter().any(|t| matches!(t, Then::Error)) {
         return match result {
-            Err(err) if err.kind != EngineErrorKind::Unsupported => Ok(()),
+            Err(err) if is_failure_kind(err.kind) => Ok(()),
             Err(err) => Err(err.to_string()),
             Ok(objects) => Err(format!("expected an error, got {} results", objects.len())),
         };
@@ -225,7 +225,13 @@ fn run_checked(scenario: &Scenario, graph: &mut MemoryGraph) -> Result<(), Strin
     }
 
     let objects: Vec<Object> = objects.into_iter().map(normalize).collect();
-    check_results(&scenario.then, &objects, graph)?;
+    if scenario.then.is_empty() {
+        return Err("the scenario has no expectation".to_string());
+    }
+
+    for then in &scenario.then {
+        check_results(then, &objects, graph)?;
+    }
     for (count, text) in &scenario.counts {
         let query = degremlin::parse(text).map_err(|e| format!("parse count query: {e}"))?;
         let found = run_with(graph, &query, &options(params.clone())).map_err(|e| e.to_string())?;
@@ -241,6 +247,18 @@ fn run_checked(scenario: &Scenario, graph: &mut MemoryGraph) -> Result<(), Strin
     }
 
     Ok(())
+}
+
+/// Returns true if `kind` is an error that a traversal can expect: a failure of the
+/// query, not a gap or a limit of the engine.
+fn is_failure_kind(kind: EngineErrorKind) -> bool {
+    matches!(
+        kind,
+        EngineErrorKind::Invalid
+            | EngineErrorKind::Arithmetic
+            | EngineErrorKind::Graph
+            | EngineErrorKind::ReadOnly
+    )
 }
 
 /// Compares `objects` with the expectation `then`.
@@ -441,17 +459,19 @@ fn parse_step(scenario: &mut Scenario, line: &str, lines: &[&str], i: &mut usize
 /// Applies one expectation step to `scenario`.
 fn parse_then(scenario: &mut Scenario, step: &str, lines: &[&str], i: &mut usize) {
     if step == "the result should be unordered" {
-        scenario.then = Then::Unordered(table(lines, i));
+        scenario.then.push(Then::Unordered(table(lines, i)));
     } else if step == "the result should be ordered" {
-        scenario.then = Then::Ordered(table(lines, i));
+        scenario.then.push(Then::Ordered(table(lines, i)));
     } else if step == "the result should be of" {
-        scenario.then = Then::Of(table(lines, i));
+        scenario.then.push(Then::Of(table(lines, i)));
     } else if step == "the result should be empty" {
-        scenario.then = Then::Empty;
+        scenario.then.push(Then::Empty);
     } else if let Some(n) = step.strip_prefix("the result should have a count of ") {
-        scenario.then = Then::Count(n.trim().parse().unwrap_or(usize::MAX));
+        scenario
+            .then
+            .push(Then::Count(n.trim().parse().unwrap_or(usize::MAX)));
     } else if step.starts_with("the traversal will raise an error") {
-        scenario.then = Then::Error;
+        scenario.then.push(Then::Error);
     } else if let Some(rest) = step.strip_prefix("the graph should return ")
         && let Some((n, query)) = rest.split_once(" for count of ")
     {

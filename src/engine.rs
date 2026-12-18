@@ -45,7 +45,12 @@ pub use object::{Element, Object, Path, Property, Token, VertexProperty};
 
 use crate::ast::Query;
 
-/// Bounds on the work of one query.
+/// Bounds on the traversers and the loops of one query.
+///
+/// The limits stop a traversal that runs away, such as a `repeat` without an exit.
+/// They do not bound the size of one value or the total work. A step such as
+/// `concat` or `product` in a loop can still grow a value until memory runs out.
+/// Do not run queries from untrusted sources without a bound on the process.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     /// The largest number of traversers that one step may produce.

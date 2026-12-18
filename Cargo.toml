@@ -105,6 +105,10 @@ name = "engine"
 required-features = ["engine"]
 
 [[test]]
+name = "engine_limits"
+required-features = ["engine"]
+
+[[test]]
 name = "miette"
 required-features = ["miette"]
 

@@ -85,8 +85,11 @@ impl MemoryGraph {
     /// Returns true if an object of `kind` has the id `id`.
     fn uses_id(&self, kind: IdKind, id: &Object) -> bool {
         match kind {
-            IdKind::Vertex => self.vertices.iter().any(|v| *v.element.id == *id),
-            IdKind::Edge => self.edges.iter().any(|e| *e.element.id == *id),
+            IdKind::Vertex => self
+                .vertices
+                .iter()
+                .any(|v| v.element.id.compares_equal(id)),
+            IdKind::Edge => self.edges.iter().any(|e| e.element.id.compares_equal(id)),
             IdKind::Property => self
                 .vertices
                 .iter()

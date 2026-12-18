@@ -313,6 +313,10 @@ impl Interp<'_> {
     }
 
     /// Runs `repeat(body)` with its `times`, `until` and `emit` modulators.
+    ///
+    /// The rounds run on all traversers at once, so the step sets the loop counters
+    /// itself after each round. A reducing step in the body, such as `fold`, makes new
+    /// traversers without counters, so the counters cannot come from the body.
     fn repeat(
         &mut self,
         step: &Step,
@@ -320,10 +324,12 @@ impl Interp<'_> {
         input: Vec<Traverser>,
     ) -> Result<Vec<Traverser>, EngineError> {
         let spec = self.loop_spec(step, mods)?;
+        let outer = input.first().map(|t| t.loops.clone()).unwrap_or_default();
+        let counters = |round: u32| outer.iter().copied().chain([round]).collect::<Vec<u32>>();
         let mut frontier: Vec<Traverser> = input
             .into_iter()
             .map(|mut t| {
-                t.loops.push(0);
+                t.loops = counters(0);
                 t
             })
             .collect();
@@ -341,9 +347,7 @@ impl Interp<'_> {
             round = round.saturating_add(1);
             let mut results = self.eval_child(spec.body, entering)?;
             for traverser in &mut results {
-                if let Some(count) = traverser.loops.last_mut() {
-                    *count = count.saturating_add(1);
-                }
+                traverser.loops = counters(round);
             }
 
             frontier = self.gate(&spec, results, false, &mut output)?;
@@ -360,6 +364,10 @@ impl Interp<'_> {
             .iter()
             .find_map(Value::as_traversal)
             .ok_or_else(|| invalid("`repeat` expects a traversal"))?;
+        if body.steps.iter().any(|s| s.name == "inject") {
+            return Err(invalid("`inject` cannot be a step of a `repeat` body"));
+        }
+
         let (exit, exit_before) = match (mods.until, mods.times) {
             (Some((until, before)), _) => (Some(self.condition(until)?), before),
             (None, Some(times)) => (
