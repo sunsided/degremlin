@@ -54,12 +54,18 @@ required-features = ["serde"]
 name = "miette"
 required-features = ["miette"]
 
+[[bench]]
+name = "parse"
+harness = false
+required-features = ["hir"]
+
 [[example]]
 name = "analyze"
 required-features = ["hir"]
 
 [dev-dependencies]
 assert2 = "0.4"
+criterion = { version = "0.8.2", default-features = false }
 proptest = "1"
 serde_json = "1"
 

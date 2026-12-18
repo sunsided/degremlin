@@ -39,7 +39,9 @@ fuzz_target!(|data: &[u8]| {
 
     let printed = ast.to_gremlin();
     let reparsed = degremlin::parse(&printed).unwrap_or_else(|e| {
-        panic!("the printed query does not parse: {e}\n  input:   {source:?}\n  printed: {printed:?}")
+        panic!(
+            "the printed query does not parse: {e}\n  input:   {source:?}\n  printed: {printed:?}"
+        )
     });
     assert_eq!(
         shape(&ast),
