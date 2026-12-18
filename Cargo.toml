@@ -109,6 +109,10 @@ harness = false
 required-features = ["hir"]
 
 [[example]]
+name = "builder"
+required-features = ["builder"]
+
+[[example]]
 name = "analyze"
 required-features = ["hir"]
 
