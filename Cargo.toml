@@ -36,6 +36,40 @@ authors = ["Markus Mayer <widemeadows@gmail.com>"]
 repository = "https://github.com/sunsided/degremlin"
 license = "EUPL-1.2 OR MIT OR Apache-2.0"
 
+# The High-assurance profile: the parser reads untrusted input, so CI denies the
+# panic, indexing, cast and overflow paths that safe Rust still allows.
+[workspace.lints.rust]
+missing_docs = "warn"
+# Safe by default; no crate in the workspace needs unsafe.
+unsafe_code = "forbid"
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+mod_module_files = "deny"
+missing_docs_in_private_items = "warn"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+undocumented_unsafe_blocks = "warn"
+multiple_unsafe_ops_per_block = "warn"
+cognitive_complexity = "warn"
+unwrap_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+indexing_slicing = "deny"
+arithmetic_side_effects = "deny"
+as_conversions = "deny"
+let_underscore_must_use = "deny"
+unwrap_in_result = "deny"
+panic_in_result_fn = "deny"
+missing_assert_message = "deny"
+lossy_float_literal = "deny"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "allow"
+
 [dependencies]
 serde = { version = "1", optional = true, features = ["derive", "rc"] }
 miette = { version = "7", optional = true }
@@ -79,13 +113,5 @@ criterion = { version = "0.8.2", default-features = false }
 proptest = "1"
 serde_json = "1"
 
-[lints.rust]
-missing_docs = "warn"
-
-[lints.clippy]
-pedantic = { level = "warn", priority = -1 }
-missing_docs_in_private_items = "warn"
-mod_module_files = "deny"
-
-[lints.rustdoc]
-broken_intra_doc_links = "warn"
+[lints]
+workspace = true
